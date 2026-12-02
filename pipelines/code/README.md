@@ -34,7 +34,9 @@ pipelines/code/
     build_threads/       PR / issue 讨论串拼接（每个 (repo, number) 取最新状态）
     standardize_files/   各来源文件 → lana-doc-v1（code_file / markdown_docs 分流）
     classify_webcode/    web_code 分类器 v2
-    dedup_code/          精确键 → MinHash 近重（5-gram，J≥0.7）；历史类先按 SHA
+    dedup_code/          源内去重 → 跨来源全局去重（精确键 → MinHash 5-gram J≥0.7）；历史类先按 SHA
+    scrub_secrets/       密钥和重复配置文件清洗（SII 801 报告的教训）
+    quality_filter/      广告/垃圾分类器 + 规则和 LLM 判官质量过滤
     decontam_code/       E0c 留出集排除 + 13-gram（用 eval/ 的公共索引）
     count_tokens/        训练分词器实测 token，写 dataset_info.json
 docs/code_data.md        清单 + 运行手册（来源、量、路径、状态、怎么跑）
