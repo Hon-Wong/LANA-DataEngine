@@ -1,0 +1,8 @@
+# LOG: code/acquire/github_history
+
+- 2026-11-15 handed over from session 623cf627; pilot 961/1,000 repos ok.
+- 2026-11-30 raw smart-HTTP mode (index-pack moved to phase 2): login CPU 8 cores throttled -> 3-5 cores, 3k -> 28k repos/h on big repos; verified identical commit/PR rows on 5 repos.
+- 2026-11-30 HTTP 403 "disabled" no longer counted as auth failure; fdriver cpu-exit 400 -> 520 s.
+- 2026-12-01 per-host list partitions (PARTS): login05 Lustre create spikes (p90 70 ms) had halved its rate; 26k -> 37k repos/h overall.
+- 2026-12-01 ghh_gapfill.sh: B lists fill the ~30 h gaps while the resolver builds phase A lists.
+- 2026-12-02 serial slots follow gapfill logs (they had idled since v5a_04).
