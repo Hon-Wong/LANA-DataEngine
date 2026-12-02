@@ -14,3 +14,5 @@ proxy-configuration blocks to insufficiently cleaned configuration files in its 
 
 Detectors and their versions are registered in `registry/components.yaml` with an evaluation set; a new version must
 not regress before it is deployed.
+
+Planned components (registry/components.yaml v0): `code.scrub_secrets.secret_scan` (detector, L2), `code.scrub_secrets.config_neardup` (detector, L2); gate precision >= deployed version and >= 0.95; rows stamped `component: <id>@<version>`.
