@@ -808,6 +808,10 @@ def fdriver(a):
     running, last_start, pause_until, throttled_run, back, pos, conc_t = {}, 0.0, 0.0, 0, 60, 0, 0.0
     me, py = os.path.abspath(__file__), sys.executable
     iso = [] if os.environ.get('GHHIST_NO_ISOLATE') == '1' else ['-I']
+    # 2026-12-02: one append handle for all workers' stderr. Opening the log per spawn cost one more Lustre metadata RPC
+    # per repository; on a login node with create/open latency spikes (login07: p90 31 ms, max 171 ms) the driver spent
+    # ~40% of its time in D state and ran at ~60% of the other hosts' rate.
+    errf = open(run / 'logs' / 'worker_stderr.log', 'ab')
     with open(run / 'done.jsonl', 'a') as df:
         while True:
             if time.time() - conc_t > 30:  # <run>/CONC overrides --conc (change concurrency without a restart)
@@ -876,7 +880,7 @@ def fdriver(a):
                     cmd += ['--size-kb', str(rec['size_kb'])]
                 if not a.shallow and (root / 'RAW').exists():  # 2026-11-30: raw smart-HTTP fetch, indexed in phase 2
                     cmd += ['--raw']
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=open(run / 'logs' / 'worker_stderr.log', 'ab'),
+                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf,
                                      stdin=subprocess.DEVNULL)
                 running[rec['full_name']] = (p, rec, time.time())
                 last_start = time.time()

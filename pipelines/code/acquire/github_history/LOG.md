@@ -6,3 +6,4 @@
 - 2026-12-01 per-host list partitions (PARTS): login05 Lustre create spikes (p90 70 ms) had halved its rate; 26k -> 37k repos/h overall.
 - 2026-12-01 ghh_gapfill.sh: B lists fill the ~30 h gaps while the resolver builds phase A lists.
 - 2026-12-02 serial slots follow gapfill logs (they had idled since v5a_04).
+- 2026-12-02 one stderr handle per driver (login07 Lustre open/create spikes, driver 40% in D state).
