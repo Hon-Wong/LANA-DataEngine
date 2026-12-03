@@ -777,17 +777,60 @@ def fdriver(a):
     # 2026-11-16: skip repositories already recorded by any host without touching their claim files (a restart used to
     # retry ~140k O_EXCL creates on Lustre one by one before it could start anything new)
     seen, retry = set(), set()
-    for f in root.glob('run_*/done.jsonl'):
-        with open(f) as fh:
-            for l in fh:
+    # 2026-12-04: the full scan of every host's done.jsonl took ~2 min of the 520 s CPU budget per restart and grew with
+    # every list. <run>/seen_offsets.json keeps, per list, where each done file holds its first record of this list (or
+    # the size it had when this host first started the list, if none); later starts read only from there. Repositories
+    # of this list are thus all read again; the ones of earlier lists are still skipped by their claim files, as before.
+    sf = run / 'seen_offsets.json'
+    try:
+        soff = json.loads(sf.read_text())
+    except (OSError, ValueError):
+        soff = {}
+    lkey = str(Path(a.list).resolve())
+    first = lkey not in soff
+    offs = soff.get(lkey, {})
+    new_offs, nread = {}, 0
+    names = {r['full_name'] for r in recs} if first else None
+    for f in sorted(root.glob('run_*/done.jsonl')):
+        try:
+            fh = open(f, 'rb')
+        except OSError:
+            continue
+        with fh:
+            bpos = 0 if first else offs.get(str(f), 0)
+            if bpos:
+                fh.seek(bpos)
+            mark = None
+            for lb in fh:
+                if not lb.endswith(b'\n'):
+                    break  # a record still being written; its repository keeps its claim file
+                lpos = bpos; bpos += len(lb); nread += 1
+                l = lb.decode('utf-8', 'replace')
                 i = l.find('"repo": "')
                 if i >= 0:
-                    name = l[i + 9:l.index('"', i + 9)]
+                    j = l.find('"', i + 9)
+                    if j < 0:
+                        continue
+                    name = l[i + 9:j]
                     seen.add(name)
+                    if mark is None and first and name in names:
+                        mark = lpos
                     if 'RPC failed; HTTP 401' in l or '"throttled": true' in l:
                         retry.add(name)  # throttled replies are retried once, under a second claim name
                     elif '"ok": true' in l:
                         retry.discard(name)
+            if first:
+                new_offs[str(f)] = mark if mark is not None else bpos
+    names = None
+    if first:
+        soff[lkey] = new_offs
+        try:
+            tmp_sf = run / ('.seen_offsets.json.%d' % os.getpid())
+            tmp_sf.write_text(json.dumps(soff))
+            os.replace(tmp_sf, sf)
+        except OSError:
+            pass
+    print(json.dumps(dict(t=now(), event='seen', first=first, lines=nread, seen=len(seen))), flush=True)
     recs = [r for r in recs if r['full_name'] not in seen or r['full_name'] in retry]
     # 2026-12-01: <out>/PARTS = {"n": 4, "login01": 0, ...}. All drivers used to walk the same order, so each start needed
     # ~4 O_EXCL claim attempts (the other hosts had taken the rest); on login05 failed creates in the huge claims dir hit
@@ -806,6 +849,7 @@ def fdriver(a):
     stops = [root / 'STOP', run / 'STOP']
     print(json.dumps(dict(t=now(), event='start', host=host, pid=os.getpid(), list=len(recs), conc=a.conc)), flush=True)
     running, last_start, pause_until, throttled_run, back, pos, conc_t = {}, 0.0, 0.0, 0, 60, 0, 0.0
+    halt_t = None
     me, py = os.path.abspath(__file__), sys.executable
     iso = [] if os.environ.get('GHHIST_NO_ISOLATE') == '1' else ['-I']
     # 2026-12-02: one append handle for all workers' stderr. Opening the log per spawn cost one more Lustre metadata RPC
@@ -859,6 +903,34 @@ def fdriver(a):
             if halt or pos >= len(recs):
                 if not running:
                     break
+                if halt:
+                    # 2026-12-04: drain at most GHH_DRAIN_MAX s (default 240). Waiting for the slowest worker took up to
+                    # 15 min per restart. Leftover workers get SIGTERM (their handler exits through the finally blocks, which
+                    # remove partial tars), then SIGKILL; their claims are released so the repositories are fetched again.
+                    if halt_t is None:
+                        halt_t = time.time()
+                    elif time.time() - halt_t > float(os.environ.get('GHH_DRAIN_MAX', '240')):
+                        left = list(running.items())
+                        for full, (p, rec, t0) in left:
+                            try:
+                                p.terminate()
+                            except OSError:
+                                pass
+                        t_end = time.time() + 20
+                        for full, (p, rec, t0) in left:
+                            try:
+                                p.wait(timeout=max(0.1, t_end - time.time()))
+                            except subprocess.TimeoutExpired:
+                                p.kill()
+                                p.wait()
+                            cname = repo_key(full.lower()) + ('.r1' if full in retry else '')
+                            try:
+                                (claims / cname).unlink()
+                            except OSError:
+                                pass
+                            del running[full]
+                        print(json.dumps(dict(t=now(), event='drain_cut', released=len(left))), flush=True)
+                        continue
                 time.sleep(2); continue
             if len(running) < a.conc and time.time() >= pause_until and time.time() - last_start >= a.gap:
                 rec = None
