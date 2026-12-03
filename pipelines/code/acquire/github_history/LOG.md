@@ -8,3 +8,4 @@
 - 2026-12-02 serial slots follow gapfill logs (they had idled since v5a_04).
 - 2026-12-02 one stderr handle per driver (login07 Lustre open/create spikes, driver 40% in D state).
 - 2026-12-03 ghh_handover.sh: stop a gap-fill B list as soon as the next phase A list is built (priority to phase A).
+- 2026-12-03 handover worked (03:18-03:28, v5a_05 ran 13 h); hosts then idled 30 min -> ghh_cycle.sh restarts gapfill + handover for every phase A list.
