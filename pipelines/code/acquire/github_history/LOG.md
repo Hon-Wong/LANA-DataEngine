@@ -7,3 +7,4 @@
 - 2026-12-01 ghh_gapfill.sh: B lists fill the ~30 h gaps while the resolver builds phase A lists.
 - 2026-12-02 serial slots follow gapfill logs (they had idled since v5a_04).
 - 2026-12-02 one stderr handle per driver (login07 Lustre open/create spikes, driver 40% in D state).
+- 2026-12-03 ghh_handover.sh: stop a gap-fill B list as soon as the next phase A list is built (priority to phase A).
