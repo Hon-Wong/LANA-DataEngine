@@ -10,3 +10,4 @@
 - 2026-12-03 ghh_handover.sh: stop a gap-fill B list as soon as the next phase A list is built (priority to phase A).
 - 2026-12-03 handover worked (03:18-03:28, v5a_05 ran 13 h); hosts then idled 30 min -> ghh_cycle.sh restarts gapfill + handover for every phase A list.
 - 2026-12-03 fdriver restarts: done records read from this list's first record on (seen_offsets.json, was a full scan of all done files, ~2 min); drain capped at GHH_DRAIN_MAX=240 s (was up to 15 min), leftover workers SIGTERM/SIGKILL and claims released. Tested in a separate out dir, deployed db57bcfe.
+- 2026-12-04 seen set limited to the current list's names; first start of a list writes run_<host>/seen_cache/<list>.txt + done-file sizes, later starts read cache + tails (first deploy started at the list's first record, but a few v7b_002 names appear early in the done files, so login01 still read 33.7M lines). Drain cap worked on login01 (drain_cut released 9 at 240 s). Deployed 87a49d51.

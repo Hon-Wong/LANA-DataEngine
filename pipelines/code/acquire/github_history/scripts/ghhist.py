@@ -777,34 +777,46 @@ def fdriver(a):
     # 2026-11-16: skip repositories already recorded by any host without touching their claim files (a restart used to
     # retry ~140k O_EXCL creates on Lustre one by one before it could start anything new)
     seen, retry = set(), set()
-    # 2026-12-04: the full scan of every host's done.jsonl took ~2 min of the 520 s CPU budget per restart and grew with
-    # every list. <run>/seen_offsets.json keeps, per list, where each done file holds its first record of this list (or
-    # the size it had when this host first started the list, if none); later starts read only from there. Repositories
-    # of this list are thus all read again; the ones of earlier lists are still skipped by their claim files, as before.
+    # 2026-12-04: the full scan of every host's done.jsonl took ~2 min of the 520 s CPU budget per restart, grew with every
+    # list, and kept every repository name of every list in memory (39M names now, ~190M after the B lists). Only names of
+    # this list are kept now. The first start of a list on this host scans everything once and writes
+    # <run>/seen_cache/<list>.txt (this list's names already recorded, 'R' = retry pending) plus the size of every done
+    # file at that moment into <run>/seen_offsets.json; later starts read the cache and only the done files' tails.
+    # Repositories of other lists are still skipped by their claim files, as before.
+    names = {r['full_name'] for r in recs}
     sf = run / 'seen_offsets.json'
     try:
         soff = json.loads(sf.read_text())
     except (OSError, ValueError):
         soff = {}
     lkey = str(Path(a.list).resolve())
-    first = lkey not in soff
-    offs = soff.get(lkey, {})
-    new_offs, nread = {}, 0
-    names = {r['full_name'] for r in recs} if first else None
+    ent = soff.get(lkey)
+    cache = run / 'seen_cache' / (Path(a.list).name + '.txt')
+    first = not (isinstance(ent, dict) and isinstance(ent.get('sizes'), dict) and cache.exists())
+    offs = {} if first else ent['sizes']
+    ncache = 0
+    if not first:
+        with open(cache, encoding='utf-8') as fh:
+            for l in fh:
+                l = l.rstrip('\n')
+                if len(l) > 2:
+                    seen.add(l[2:]); ncache += 1
+                    if l[0] == 'R':
+                        retry.add(l[2:])
+    new_sizes, nread = {}, 0
     for f in sorted(root.glob('run_*/done.jsonl')):
         try:
             fh = open(f, 'rb')
         except OSError:
             continue
         with fh:
-            bpos = 0 if first else offs.get(str(f), 0)
+            bpos = offs.get(str(f), 0)
             if bpos:
                 fh.seek(bpos)
-            mark = None
             for lb in fh:
                 if not lb.endswith(b'\n'):
                     break  # a record still being written; its repository keeps its claim file
-                lpos = bpos; bpos += len(lb); nread += 1
+                bpos += len(lb); nread += 1
                 l = lb.decode('utf-8', 'replace')
                 i = l.find('"repo": "')
                 if i >= 0:
@@ -812,25 +824,30 @@ def fdriver(a):
                     if j < 0:
                         continue
                     name = l[i + 9:j]
+                    if name not in names:
+                        continue
                     seen.add(name)
-                    if mark is None and first and name in names:
-                        mark = lpos
                     if 'RPC failed; HTTP 401' in l or '"throttled": true' in l:
                         retry.add(name)  # throttled replies are retried once, under a second claim name
                     elif '"ok": true' in l:
                         retry.discard(name)
-            if first:
-                new_offs[str(f)] = mark if mark is not None else bpos
+            new_sizes[str(f)] = bpos
     names = None
     if first:
-        soff[lkey] = new_offs
         try:
+            cache.parent.mkdir(exist_ok=True)
+            tmp_c = cache.with_name('.%s.%d' % (cache.name, os.getpid()))
+            with open(tmp_c, 'w', encoding='utf-8') as fh:
+                for n in seen:
+                    fh.write(('R ' if n in retry else 'S ') + n + '\n')
+            os.replace(tmp_c, cache)
+            soff[lkey] = dict(sizes=new_sizes, cache=str(cache), t=now(), n=len(seen))
             tmp_sf = run / ('.seen_offsets.json.%d' % os.getpid())
             tmp_sf.write_text(json.dumps(soff))
             os.replace(tmp_sf, sf)
         except OSError:
             pass
-    print(json.dumps(dict(t=now(), event='seen', first=first, lines=nread, seen=len(seen))), flush=True)
+    print(json.dumps(dict(t=now(), event='seen', first=first, cached=ncache, lines=nread, seen=len(seen))), flush=True)
     recs = [r for r in recs if r['full_name'] not in seen or r['full_name'] in retry]
     # 2026-12-01: <out>/PARTS = {"n": 4, "login01": 0, ...}. All drivers used to walk the same order, so each start needed
     # ~4 O_EXCL claim attempts (the other hosts had taken the rest); on login05 failed creates in the huge claims dir hit
