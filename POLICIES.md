@@ -17,7 +17,13 @@ and exercise data, execution-reasoning documents, and code answers in instructio
 - **The verifier itself is checked:** it states its interpreter and compiler flags and is shown to reject a
   known-wrong case. For example, PHP needs `zend.assertions=1`, C# needs `-d:DEBUG`, Java needs `-ea`, and Python
   must not run with `-O`.
-- **Recorded per row:** a stamp `{stage: verify, tool@version, env, n_cases, passed, negative_control}`.
+- **Evidence is kept for every row** (set 2026-12-06), in the [lana-verify-v1](docs/schemas/lana-verify-v1.md)
+  format next to the dataset. Each record holds: whether the row was executed, the exact tests / cases, the exact program
+  that ran, environment and command, exit code, full stdout/stderr, the verdict of every run (including the repeat run
+  and the negative control), and the verifier version. Records cover 100% of the rows, rejected rows included, and live
+  on WORK or Hugging Face, not only on scratch. A row without a complete record does not enter a mixture.
+- **Per-row stamp in the dataset:** `{stage: verify, tool@version, record: <path>, verdict}` links each training row to
+  its records.
 - **Recorded per pipeline:** each `pipeline.yaml` carries a `verification` block, one entry per output. The pipeline
   index shows each pipeline's compliance.
 

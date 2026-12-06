@@ -56,9 +56,11 @@ flowchart LR
 
 ### Verification (top-level rule: executed + verifiable cases)
 
-| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
-|---|---|---|---|---|---|
-| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows.
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
+|---|---|---|---|---|---|---|
+| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | not audited | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
 
 <!-- END GENERATED -->
 

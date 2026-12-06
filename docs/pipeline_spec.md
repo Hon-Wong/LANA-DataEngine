@@ -66,7 +66,19 @@ verification:
     cases: "tests pass twice; >= 1 semantic mutant fails"     # what makes a wrong answer fail
     negative_control: "mutant must fail per row"              # how the verifier was shown to reject wrong answers
     gap: "..."                 # what is missing for a full pass (optional)
+    records:                   # per-row evidence (docs/schemas/lana-verify-v1.md)
+      path: W/<dir>/verify
+      schema: lana-verify-v1
+      coverage: all            # all | kept-only | sample | none
+      program: stored          # stored | in-row | reconstructible | none
+      tests: stored            # stored | in-row | none
+      logs: full               # full | truncated | status-only | none
+      negative_control: stored # stored | result-only | none | n/a
+      storage: work            # work | hf | scratch
 ```
+
+A declared `pass` is shown as `partial` until `records` shows complete evidence for every row (coverage all, full logs,
+tests and program kept, negative control stored, not on scratch).
 
 `pass` requires every row executed (`all` or `upstream`) and a check that fails on a wrong answer. `sample` alone is
 never `pass`. The README shows the table; the index shows the worst status per pipeline. Registry rows without a

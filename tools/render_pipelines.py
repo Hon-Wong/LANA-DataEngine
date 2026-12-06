@@ -30,6 +30,26 @@ REG_KEYS = set(REQ_REG) | {"scale", "dir", "roots", "updated", "verified"}
 VER = {"pass": "✅ pass", "partial": "⚠️ partial", "fail": "❌ fail", "n/a": "➖ n/a", "unaudited": "❔ unaudited"}
 EXECUTED = {"all", "upstream", "sample", "none", "n/a"}
 VER_REQUIRED_STAGES = {"synth", "post"}
+REC_OK = {"coverage": {"all"}, "logs": {"full"}, "tests": {"stored", "in-row"}, "program": {"stored", "in-row"},
+          "negative_control": {"stored", "n/a"}}
+REC_FIELDS = {"path", "schema", "coverage", "program", "tests", "logs", "negative_control", "storage"}
+
+
+def rec_missing(v):
+    """items that keep a declared pass from counting as pass (lana-verify-v1 evidence rule)"""
+    if v["status"] != "pass":
+        return []
+    r = v.get("records")
+    if not r:
+        return ["per-row records not audited"]
+    miss = [f"{k}={r.get(k)}" for k, ok in REC_OK.items() if r.get(k) not in ok]
+    if r.get("storage") == "scratch":
+        miss.append("storage=scratch")
+    return miss
+
+
+def eff_status(v):
+    return "partial" if rec_missing(v) else v["status"]
 VER_NA_STAGES = {"acquire", "publish", "eval", "serve", "tools"}
 STATUS_BADGE = {"active": "🟢 active", "frozen": "🔵 frozen", "paused": "🟡 paused", "planned": "⚪ planned",
                 "superseded": "⚫ superseded", "retired": "⚫ retired", "dormant": "🟤 dormant"}
@@ -111,6 +131,8 @@ def validate_pipe(p, path, reg_ids, errs):
                 errs.append(f"{path}: verification {v.get('output')}: status must be pass/partial/fail/n/a")
             if v.get("executed") not in EXECUTED:
                 errs.append(f"{path}: verification {v.get('output')}: executed must be one of {sorted(EXECUTED)}")
+            if v.get("records") is not None and set(v["records"]) - REC_FIELDS:
+                errs.append(f"{path}: verification {v.get('output')}: unknown records keys {sorted(set(v['records']) - REC_FIELDS)}")
             if not v.get("cases"):
                 errs.append(f"{path}: verification {v.get('output')}: describe the cases (or why n/a)")
         if outs - got:
@@ -164,7 +186,7 @@ def ver_summary(p):
     ver = p.get("verification")
     if not ver:
         return None
-    st = [v["status"] for v in ver]
+    st = [eff_status(v) for v in ver]
     for s_ in ("fail", "partial", "pass"):
         if s_ in st:
             return s_
@@ -177,11 +199,18 @@ def ver_table(p):
         return ""
     lab = {n["id"]: n["label"] for n in p["nodes"]}
     t = ["### Verification (top-level rule: executed + verifiable cases)", "",
-         "| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |", "|---|---|---|---|---|---|"]
+         "Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) "
+         "are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows.",
+         "", "| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |",
+         "|---|---|---|---|---|---|---|"]
     for v in ver:
         cell = lambda x: str(x).replace("|", "/").replace("\n", " ") if x else "-"
-        t.append(f"| {cell(lab[v['output']])} | {VER[v['status']]} | {v['executed']} | {cell(v['cases'])} | "
-                 f"{cell(v.get('negative_control'))} | {cell(v.get('gap'))} |")
+        r = v.get("records")
+        rec = ("; ".join(f"{k} {r[k]}" for k in ("coverage", "tests", "program", "logs", "negative_control", "storage")
+                         if k in r) + (f"; `{r['path']}`" if r.get("path") else "")) if r else "not audited"
+        gap = "; ".join(x for x in [v.get("gap"), ("records: " + ", ".join(rec_missing(v))) if rec_missing(v) else None] if x)
+        t.append(f"| {cell(lab[v['output']])} | {VER[eff_status(v)]} | {v['executed']} | {cell(v['cases'])} | "
+                 f"{cell(v.get('negative_control'))} | {cell(rec)} | {cell(gap)} |")
     return "\n".join(t)
 
 
@@ -198,7 +227,7 @@ def header(p):
     if vs:
         cnt = {}
         for v in p["verification"]:
-            cnt[v["status"]] = cnt.get(v["status"], 0) + 1
+            cnt[eff_status(v)] = cnt.get(eff_status(v), 0) + 1
         rows.append(("Execution + case verification", VER[vs] + " (" + ", ".join(f"{k} {c}" for k, c in cnt.items()) + ")"))
     if outs:
         rows.append(("Outputs", "<br>".join(f"{o['label']}" + (f" — {o['count']}" if o.get("count") else "")
