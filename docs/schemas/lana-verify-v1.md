@@ -58,7 +58,9 @@ The records sit next to the dataset they certify:
 **Row-level decision:** a row is admitted only if all of these hold:
 - every `main` and `repeat` run has verdict `pass`;
 - `n_checks ≥ 1`;
-- every `negative_control` run has verdict `fail` (when the pipeline declares one).
+- the `negative_control` runs are rejected (when the pipeline declares them): every one has verdict `fail` for known-wrong
+  variants (`negative_control_rule="all"`, default), or at least one for sampled mutants (`"any"`), because a random mutant
+  can be equivalent to the original. The rule used is stored in `verify_info.json`.
 
 The decision is stored in the dataset row's `stamps`, which links to the records.
 

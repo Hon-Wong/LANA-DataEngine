@@ -270,8 +270,13 @@ def load_records(verify_dir: str, columns=None):
     return pa.concat_tables([pq.read_table(p, columns=columns) for p in parts])
 
 
-def admit(runs, needs_negative_control: bool):
-    """Row-level decision from all runs of one row: (admitted, reason)."""
+def admit(runs, needs_negative_control: bool, negative_control_rule: str = "all"):
+    """Row-level decision from all runs of one row: (admitted, reason).
+
+    negative_control_rule: "all" = every negative control must fail (known-wrong variants); "any" = at least one must
+    fail (sampled mutants, some of which can be equivalent to the original program)."""
+    if negative_control_rule not in ("all", "any"):
+        raise ValueError(negative_control_rule)
     kinds = {}
     for r in runs:
         kinds.setdefault(r["run_kind"], []).append(r)
@@ -288,13 +293,14 @@ def admit(runs, needs_negative_control: bool):
         neg = kinds.get("negative_control", [])
         if not neg:
             return False, "no_negative_control"
-        for r in neg:
-            if r["verdict"] != "fail":
-                return False, "negative_control_not_rejected"
+        rejected = [r["verdict"] == "fail" for r in neg]
+        if not (all(rejected) if negative_control_rule == "all" else any(rejected)):
+            return False, "negative_control_not_rejected"
     return True, "admitted"
 
 
-def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, selftest=None, extra=None):
+def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, negative_control_rule: str = "all",
+             selftest=None, extra=None):
     """Coverage check and row decisions; writes verify_info.json, admitted.parquet and, if coverage holds, .complete.
 
     `dataset_row_ids` are all candidate rows of the dataset, rejected ones included. `selftest` is the result of
@@ -310,7 +316,7 @@ def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, 
         by_row.setdefault(r["row_id"], []).append(r)
     want = {str(x) for x in dataset_row_ids}
     missing = sorted(want - set(by_row))
-    decisions = {rid: admit(by_row.get(rid, []), needs_negative_control) for rid in sorted(want)}
+    decisions = {rid: admit(by_row.get(rid, []), needs_negative_control, negative_control_rule) for rid in sorted(want)}
     pq.write_table(pa.Table.from_pylist([{"row_id": k, "admitted": v[0], "reason": v[1]}
                                          for k, v in decisions.items()]),
                    os.path.join(verify_dir, "admitted.parquet"), compression="zstd")
@@ -322,7 +328,7 @@ def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, 
         "runs_by_kind": count("run_kind"), "verdicts": count("verdict"),
         "n_admitted": sum(1 for v in decisions.values() if v[0]),
         "reasons": {k: sum(1 for v in decisions.values() if v[1] == k) for k in sorted({v[1] for v in decisions.values()})},
-        "needs_negative_control": needs_negative_control,
+        "needs_negative_control": needs_negative_control, "negative_control_rule": negative_control_rule,
         "verifiers": sorted({r["verifier"] for r in rows}),
         "envs": sorted({json.dumps(r["env"], sort_keys=True) for r in rows}),
         "n_logs_in_files": sum(1 for r in rows if r["log_truncated"]),

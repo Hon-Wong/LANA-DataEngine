@@ -129,6 +129,10 @@ class TestFinalize(Base):
         self.assertEqual(admit([p("main", "pass"), p("repeat", "pass"), p("negative_control", "pass")], True),
                          (False, "negative_control_not_rejected"))
         self.assertEqual(admit([p("main", "pass", 0), p("repeat", "pass", 0)], False), (False, "no_checks"))
+        mixed = [p("main", "pass"), p("repeat", "pass"), p("negative_control", "pass"), p("negative_control", "fail")]
+        self.assertEqual(admit(mixed, True), (False, "negative_control_not_rejected"))
+        self.assertEqual(admit(mixed, True, "any"), (True, "admitted"))
+        self.assertEqual(admit(mixed[:3], True, "any"), (False, "negative_control_not_rejected"))
 
 
 if __name__ == "__main__":
