@@ -1,0 +1,15 @@
+id: code.pretrain.quality_filter
+title: Code quality filter
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: Rule-based and light model filtering of code files.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L3, label: code quality filter (planned)}
+  - {id: out, kind: output, label: quality_filter output}
+edges:
+  - [in, step]
+  - [step, out]

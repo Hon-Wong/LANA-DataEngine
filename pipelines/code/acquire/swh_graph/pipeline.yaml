@@ -1,0 +1,17 @@
+id: code.acquire.swh_graph
+title: Software Heritage graph mirror (metadata)
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: frozen
+updated: 2026-12-06
+summary: Mirror of the Software Heritage graph export 2026-06-04 (ORC tables and compressed graph, no file contents), used for repository coverage and content ids.
+nodes:
+  - {id: src, kind: input, label: SWH graph export 2026-06-04 (public S3)}
+  - {id: dl, kind: step, level: L0, label: ranged download with resume, tool: swhdl.py, script: scripts/swhdl.py}
+  - {id: ver, kind: gate, level: L0, label: size and checksum verified, tool: verify_dl.py, script: scripts/verify_dl.py}
+  - {id: out, kind: output, label: SWH graph mirror, count: 49.5 TB}
+edges:
+  - [src, dl]
+  - [dl, ver]
+  - [ver, out]

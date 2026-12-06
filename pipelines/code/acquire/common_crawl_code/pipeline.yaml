@@ -1,0 +1,21 @@
+id: code.acquire.common_crawl_code
+title: Common Crawl code pages (web_code)
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: paused
+updated: 2026-12-06
+summary: Find code-heavy pages in Common Crawl through the index and fetch their WARC records, keeping the HTML so code blocks survive extraction.
+nodes:
+  - {id: idx, kind: input, label: Common Crawl index}
+  - {id: hosts, kind: step, level: L0, label: code-host list and record selection, tool: build_hostlist.py / ccidx_select.py, script: [scripts/build_hostlist.py, scripts/ccidx_select.py]}
+  - {id: fetch, kind: step, level: L0, label: ranged WARC fetch, tool: fetch_warcs.sh, script: scripts/fetch_warcs.sh}
+  - {id: stats, kind: step, level: L2, label: code-likeness statistics, tool: codelike_stats.py, script: scripts/codelike_stats.py}
+  - {id: cls, kind: pipeline, label: web_code classifier, ref: code.pretrain.classify_webcode}
+  - {id: out, kind: output, label: web_code pilot pages, count: ~25B strict tokens per crawl before dedup}
+edges:
+  - [idx, hosts]
+  - [hosts, fetch]
+  - [fetch, stats]
+  - [stats, cls]
+  - [cls, out]

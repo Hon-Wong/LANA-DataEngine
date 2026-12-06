@@ -1,0 +1,17 @@
+id: code.acquire.stackv3_full
+title: Stack v3 full index
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: frozen
+updated: 2026-12-06
+summary: Index of the Stack v3 full copy (file entries and content blobs) built before the scratch copy was purged, so blobs can be located again by source and row.
+nodes:
+  - {id: src, kind: input, label: Stack v3 full copy (purged ~11-29)}
+  - {id: idx, kind: step, level: L1, label: flatten metadata and content locations, tool: build_index.py, script: scripts/build_index.py}
+  - {id: ver, kind: gate, level: L1, label: row counts verified, tool: verify_index.py, script: scripts/verify_index.py}
+  - {id: out, kind: output, label: Stack v3 index, count: 71.9B file rows / 6.03B blobs}
+edges:
+  - [src, idx]
+  - [idx, ver]
+  - [ver, out]

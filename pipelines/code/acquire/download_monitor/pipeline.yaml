@@ -1,0 +1,17 @@
+id: code.acquire.download_monitor
+title: Download monitor and dashboard
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: active
+updated: 2026-12-06
+summary: Progress, rates, ETAs and failures of every download line, checked every 30 minutes and rendered as a local dashboard.
+nodes:
+  - {id: logs, kind: input, label: done logs, job states, sizes of all download lines}
+  - {id: chk, kind: step, level: L0, label: progress / ETA / failure check, tool: check.sh, script: scripts/check.sh}
+  - {id: dash, kind: step, level: L0, label: dashboard render, tool: dashboard.py, script: scripts/dashboard.py}
+  - {id: out, kind: output, label: dashboard.html (local)}
+edges:
+  - [logs, chk]
+  - [chk, dash]
+  - [dash, out]

@@ -50,15 +50,3 @@ Repository registry (all names, fetch lists, GraphQL resolution): `SC/claude_rep
 | Stop one host / all hosts | touch `full/run_<host>/STOP` / `full/STOP` |
 | Gap filler | `full/gapfill_<host>.log`; stop with `full/GAPFILL_STOP` |
 | Daily log of actions | `rl_distill_notes/claude_codex_sync.md` (entries tagged `[codedata f92a5d38]`) |
-</content>
-</invoke>
-<invoke name="Bash">
-<parameter name="command">cd /Users/han/Desktop/SLF/LANA-DataEngine-code && git add -A && git -c user.email=lzq990011@gmail.com -c user.name=han commit -q -m "code: acquire/pretrain pipelines of the code data line, docs/code_data.md
-
-Copies of the running cluster code (ghhist raw fetch + gap filler + partitions,
-snapshots, SWH, HF/MS/Zenodo sets, GH Archive, repo registry + GraphQL resolver,
-Stack v3 full index, Common Crawl code, phase-2 extraction, threads, web_code
-classifier, download monitor), one README + LOG per pipeline, planned stages
-(standardize_files, dedup_code, decontam_code, count_tokens), inventory doc.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git log --oneline -1 && git show --stat HEAD | tail -3

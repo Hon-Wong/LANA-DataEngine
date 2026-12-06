@@ -1,0 +1,20 @@
+id: code.pretrain.classify_webcode
+title: web_code classifier
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: paused
+updated: 2026-12-06
+summary: Label sampled Common Crawl pages with a judge model, train a code-page classifier and apply it to candidate pages.
+nodes:
+  - {id: pages, kind: input, label: candidate Common Crawl pages}
+  - {id: lab, kind: step, level: L3, label: judge labels, tool: label_client.py, script: scripts/label_client.py}
+  - {id: tr, kind: step, level: L3, label: train classifier v2, tool: train_v2.py, script: scripts/train_v2.py}
+  - {id: ap, kind: gate, level: L3, label: classifier threshold, tool: apply_v2.py, script: scripts/apply_v2.py}
+  - {id: out, kind: output, label: web_code candidates}
+edges:
+  - [pages, lab]
+  - [lab, tr]
+  - [tr, ap]
+  - [pages, ap]
+  - [ap, out]

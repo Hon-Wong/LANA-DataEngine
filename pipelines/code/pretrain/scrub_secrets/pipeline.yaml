@@ -1,0 +1,15 @@
+id: code.pretrain.scrub_secrets
+title: Credential scrubbing
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: Detect and handle credentials in code, commits and threads before training.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L2, label: credential scrubbing (planned)}
+  - {id: out, kind: output, label: scrub_secrets output}
+edges:
+  - [in, step]
+  - [step, out]

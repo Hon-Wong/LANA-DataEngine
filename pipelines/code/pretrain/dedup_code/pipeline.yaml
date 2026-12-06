@@ -1,0 +1,15 @@
+id: code.pretrain.dedup_code
+title: Global exact and near dedup of code
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: Exact (content key) then near-duplicate dedup across all code sources; only deduplicated tokens are counted.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L2, label: global exact and near dedup of code (planned)}
+  - {id: out, kind: output, label: dedup_code output}
+edges:
+  - [in, step]
+  - [step, out]

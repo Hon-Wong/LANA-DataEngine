@@ -1,0 +1,19 @@
+id: code.pretrain.build_threads
+title: PR / issue thread assembly and dedup
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: frozen
+updated: 2026-12-06
+summary: Merge PR, review and issue events into one thread per repository and number (latest state plus the full conversation) and flag threads already present in existing training data.
+nodes:
+  - {id: ev, kind: pipeline, label: GH Archive + OpenDigger event tables, ref: code.acquire.gharchive}
+  - {id: asm, kind: step, level: L1, label: assemble threads (1024 buckets), tool: gha_threads.py, script: scripts/gha_threads.py}
+  - {id: dd, kind: gate, level: L2, label: "flag threads already in code_gh_prs / code_gh_threads / the-stack-v2-pr", tool: gha_dedup.py, script: scripts/gha_dedup.py}
+  - {id: pr, kind: output, label: PR threads, count: 557.3M (516.3M new)}
+  - {id: is, kind: output, label: issue threads, count: 200.5M (154.9M new)}
+edges:
+  - [ev, asm]
+  - [asm, dd]
+  - [dd, pr]
+  - [dd, is]

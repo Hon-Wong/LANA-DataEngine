@@ -1,0 +1,15 @@
+id: code.pretrain.standardize_files
+title: Standardize code files to lana-doc
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: Convert snapshot, Stack v3 and mirror file rows to the shared lana-doc schema with self-describing source_ref.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L1, label: standardize code files to lana-doc (planned)}
+  - {id: out, kind: output, label: standardize_files output}
+edges:
+  - [in, step]
+  - [step, out]

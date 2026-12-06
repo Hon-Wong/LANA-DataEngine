@@ -1,0 +1,15 @@
+id: code.pretrain.count_tokens
+title: Token counting per category
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: Count deduplicated tokens per code category for the pretraining-data session.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L1, label: token counting per category (planned)}
+  - {id: out, kind: output, label: count_tokens output}
+edges:
+  - [in, step]
+  - [step, out]

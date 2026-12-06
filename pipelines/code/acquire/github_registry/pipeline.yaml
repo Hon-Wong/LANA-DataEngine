@@ -1,0 +1,29 @@
+id: code.acquire.github_registry
+title: GitHub repository registry and lookup index
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: active
+updated: 2026-12-06
+summary: One row per lower-case owner/name across every source we hold (presence, ids, captured commit, crawl status); fetch lists are cut from its gaps and resolved with GitHub GraphQL.
+nodes:
+  - {id: s3, kind: input, label: Stack v3 full metadata, count: 224.5M repos}
+  - {id: swh, kind: input, label: SWH graph github.com origins, count: 410.0M}
+  - {id: ch, kind: input, label: GH Archive activity (ClickHouse), count: 71.3M}
+  - {id: own, kind: input, label: our crawl logs (snapshots, history, big repos)}
+  - {id: sets, kind: input, label: presence in HF commit/PR sets}
+  - {id: build, kind: step, level: L1, label: hash-bucketed full outer join on owner/name, tool: repo_registry.py}
+  - {id: lists, kind: step, level: L1, label: cut fetch lists from gaps, tool: extend_lists.py, script: scripts/extend_lists.py}
+  - {id: gql, kind: step, level: L0, label: resolve renames / default branch / size, tool: gql_resolve.py, script: scripts/gql_resolve.py}
+  - {id: reg, kind: output, label: repository registry, count: 527.1M repos}
+  - {id: fl, kind: output, label: crawl lists (v5a/v7b/...)}
+edges:
+  - [s3, build]
+  - [swh, build]
+  - [ch, build]
+  - [own, build]
+  - [sets, build]
+  - [build, reg]
+  - [reg, lists]
+  - [lists, gql]
+  - [gql, fl]

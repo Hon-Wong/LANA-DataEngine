@@ -1,0 +1,19 @@
+id: code.acquire.gharchive
+title: GH Archive + OpenDigger PR/issue threads
+domain: code
+stage: acquire
+owner: claude-f92a5d38
+status: frozen
+updated: 2026-12-06
+summary: Parse every hourly GH Archive file 2011-02-12..2026-11-12 plus OpenDigger tables into pull-request and issue event tables with pseudonymised actors.
+nodes:
+  - {id: gha, kind: input, label: GH Archive hourly files, count: 4,336 days}
+  - {id: od, kind: input, label: OpenDigger event tables 2026-09-06..11-12}
+  - {id: parse, kind: step, level: L1, label: extract PR / review / issue / comment events, tool: gharchive.py, script: scripts/gharchive.py}
+  - {id: rep, kind: gate, level: L1, label: every day verified (6 days rerun), tool: gha_repair.py, script: scripts/gha_repair.py}
+  - {id: out, kind: output, label: PR/issue event tables, count: 2.31B events}
+edges:
+  - [gha, parse]
+  - [od, parse]
+  - [parse, rep]
+  - [rep, out]

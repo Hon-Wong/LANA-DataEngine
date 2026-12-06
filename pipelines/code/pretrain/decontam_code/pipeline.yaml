@@ -1,0 +1,15 @@
+id: code.pretrain.decontam_code
+title: Benchmark decontamination of code
+domain: code
+stage: pretrain
+owner: claude-f92a5d38
+status: planned
+updated: 2026-12-06
+summary: 13-gram decontamination against the shared benchmark index and the E0c held-out repositories.
+nodes:
+  - {id: in, kind: input, label: acquired code data}
+  - {id: step, kind: step, level: L2, label: benchmark decontamination of code (planned)}
+  - {id: out, kind: output, label: decontam_code output}
+edges:
+  - [in, step]
+  - [step, out]
