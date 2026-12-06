@@ -1,0 +1,141 @@
+id: code.synth.rewrite_multilang
+title: Multilingual signature-preserving rewrite
+domain: code
+stage: synth
+owner: claude-623cf627
+status: active
+updated: 2026-12-06
+summary: >-
+  SwallowCode-style rewrite of real non-Python source files (C++, Java, JavaScript, TypeScript, PHP, C#, Go): Flash-Next turns
+  each file into a self-contained, commented module with a description and tests, keeping function names and signatures. Rows
+  must compile, pass their tests twice and kill a mutant, then pass text filters and a judge. 149,794 rows passed the
+  Flash-Next judge; admission waits for a DeepSeek-V4.1 re-judge and a PHP re-execution.
+targets: [MultiPL-E, HumanEval-X]
+teacher: >-
+  Qwen3.8-Flash-Next (BF16, no-think) as rewriter and first judge; DeepSeek-V4.1-Flash-1017 (thinking, two votes) as re-judge,
+  calibrated 2026-12-06, full run pending
+direction: TD
+nodes:
+  # ---- inputs (not from code.synth.l3_exec_verify: seeds are L2 files, not verified L3 exercises)
+  - id: l2
+    kind: input
+    label: "UltraData-Code L2 (trainer group code_l2_t1_nd), language classified from text"
+    count: "41.9M classified files (cpp, java, js, php, cs, go)"
+    note: "L2 has no language column; seeds_rw2.classify() uses high-precision text markers. Shell was dropped after pilot 1."
+  - id: st3
+    kind: input
+    label: "Stack v3 train, TypeScript .ts files (trainer group code_stack_v3_train_nd)"
+    count: "6.79M classified files"
+    note: "*.d.ts, test and config paths excluded; 9.17M .ts files seen"
+
+  # ---- seeds and requests
+  - id: seedf
+    kind: gate
+    level: L2
+    label: "seed filters: 1-8 KB, >= 97% ASCII, >= 15 code lines, >= 1 function body; not minified, generated, test-only, data-like or external-heavy"
+    tool: seeds_rw2.py
+    script: [scripts/seeds_rw2.py, scripts/seeds_rw.py, scripts/seeds_prod_rw2.sbatch]
+    count: "passing: php 380,896 · go 476,829 · ts 924,078 · others 1.4M-6.5M"
+    note: >-
+      Licence/author banners and e-mails stripped first; TypeScript capped at 1 file per repo; exact duplicates dropped.
+      Passing files: cpp 2,923,315, java 6,513,336, js 2,828,866, csharp 1,401,773. Job 65437781.
+  - id: req
+    kind: step
+    level: L1
+    label: "build rewrite requests (prompt v2) and split into 11 chunks of 250k"
+    tool: make_requests_rw2.py
+    script: [scripts/make_requests_rw2.py, scripts/prompts_rw2.py, scripts/prompts.py, scripts/split_chunks_rw2.py]
+    count: "2,655,026 requests"
+    note: "seeds containing a markdown fence are skipped; chunk_10 has 155,026 requests"
+
+  # ---- generation and checks (production chunks 00-04)
+  - id: gen
+    kind: step
+    level: L4
+    group: "production v2prod chunks 00-04"
+    label: "Flash-Next rewrite (no-think): description + self-contained module + tests; listed names and signatures kept; SKIP allowed"
+    tool: prod_rw2.sbatch
+    script: [scripts/prod_rw2.sbatch, scripts/gen_client_rw.py]
+    count: "1,249,770 rows returned"
+    note: "16 nodes per chunk; chunk_00 job 65444666 (from 11-28), chunks 01-04 jobs 65444668/673/694/695 (12-04 to 12-05)"
+  - id: exec
+    kind: gate
+    level: L2
+    group: "production v2prod chunks 00-04"
+    label: "parse description / module / tests blocks; compiles; tests pass twice; >= 1 mutant killed (MultiPL-E container)"
+    tool: exec_rw2.py
+    script: [scripts/exec_follow_rw2.py, scripts/exec_rw2.py, scripts/exec_runner_rw2.py]
+    count: "36.7% kept"
+  - id: decon
+    kind: gate
+    level: L2
+    group: "production v2prod chunks 00-04"
+    label: "decontam: 13-token windows + exact prompt vs code benchmarks"
+    tool: post_rw2.py
+    script: [scripts/post_rw2.py, scripts/decontam_render.py, scripts/analyze_rw2.py]
+    count: "97.9% kept"
+  - id: filt
+    kind: gate
+    level: L2
+    group: "production v2prod chunks 00-04"
+    label: "filter v3: names kept; no stub, meta, think, IO or writer-note text; prompt present; < 25% 8-gram copy of the seed"
+    tool: filter_rw2.py
+    script: scripts/filter_rw2.py
+    count: "41.3% kept"
+  - id: fnj
+    kind: gate
+    level: L3
+    group: "production v2prod chunks 00-04"
+    label: "Flash-Next judge (T0, no-think): VERDICT PASS"
+    tool: filter_rw2.py judge
+    script: scripts/filter_rw2.py
+    count: "80.7% kept; fresh audit still 20% defects"
+  - id: unsub
+    kind: step
+    level: L4
+    dropped: true
+    label: "chunks 05-10 never submitted"
+    count: "1,405,026 requests"
+
+  # ---- pending gates
+  - id: php
+    kind: gate
+    level: L2
+    group: "pending before admission"
+    label: "pending: re-run PHP tests with zend.assertions=1 and assert.exception=1, drop failures"
+    tool: scan_asserts.py
+    script: scripts/scan_asserts.py
+    count: "308 of 9,555 PHP rows affected"
+    note: "167 of the 308 rely on assert() alone; no re-execution script yet"
+  - id: dsv
+    kind: gate
+    level: L3
+    group: "pending before admission"
+    label: "pending: DSV41 re-judge, two votes, keep only if both PASS"
+    tool: judge_client.py
+    script: [scripts/prompt_dsv41j.py, scripts/build_calib.py, scripts/dsv41j_task.sh, scripts/serve_node3_bp.sh,
+             scripts/judge_client.py, scripts/analyze_calib.py, scripts/build_full.py, scripts/judge_client_seq.py]
+    count: "~37% kept (probe); audit defects 20% -> 2%"
+    note: >-
+      Calibration 2026-12-06 (task claude_dsv41j_calib, 4 nodes): fresh audit 140 rows, 50 kept by both votes, 1 defect;
+      pilot 140 rows, 44 kept, 0 defects; probe 2,000 rows, both-PASS 518 / 1,412 = 36.7%. Full run (~148k rows) waits for
+      the project lead's decision on reasoning effort and for nodes.
+
+  # ---- output
+  - id: out
+    kind: output
+    label: "pending: no trainer group yet"
+    count: "~55k rows (projected)"
+edges:
+  - [l2, seedf]
+  - [st3, seedf]
+  - [seedf, req, "2.66M seeds (380k per language, seed 20261130)"]
+  - [req, gen, "1,250,000 requests"]
+  - [req, unsub, "1,405,026 requests"]
+  - [gen, exec, "1,249,770 rows"]
+  - [exec, decon, "459,147"]
+  - [decon, filt, "449,462"]
+  - [filt, fnj, "185,696"]
+  - [fnj, php, "149,794 rows"]
+  - [php, dsv]
+  - [dsv, out]

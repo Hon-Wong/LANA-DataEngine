@@ -1,0 +1,266 @@
+id: code.synth.format_data
+title: Answer-format data (language, few-shot, stdin)
+domain: code
+stage: synth
+owner: claude-623cf627
+status: frozen
+updated: 2026-12-06
+summary: >-
+  Small, verified datasets that teach answer formats: chats that answer in the prompt's programming language,
+  DS-1000-style slot answers, MBPP/CRUX-style few-shot documents, stdin/stdout contest problems in single- and multi-case
+  layouts, and general few-shot documents (multiple choice, GSM8K, MATH) whose items three different models answered
+  correctly blind. Every item is execution-checked or cross-model verified and decontaminated; the groups entered
+  LANA-Coder stage 2 as mixes v6b, v6c and v7.
+targets: [HumanEval-X, MultiPL-E, DS-1000, LiveCodeBench, MBPP, CRUXEval, MMLU, ARC-Challenge, HellaSwag, GSM8K, MATH]
+teacher: >-
+  Qwen3.8-Flash-Next BF16 (S4 generation and verifier); verifiers Qwen3.8-27B and MiniMax-M3.1-Flash (converted to BF16)
+nodes:
+  # inputs
+  - id: codesyn
+    kind: pipeline
+    ref: code.synth.codesyn_exercises
+    label: S1/S2/S3 tasks kept by execution and decontamination
+    note: SC/claude_codesyn_20261123/prod/exec_20261127/{s1,s2,s3}/kept.jsonl filtered by the render_20261127 pass list
+  - id: l3
+    kind: pipeline
+    ref: code.synth.l3_exec_verify
+    label: code_ultra_l3_exec verified Python exercises
+  - id: pub
+    kind: input
+    label: public train splits (ARC, OpenBookQA, SciQ, CommonsenseQA, QASC, MedMCQA, HellaSwag, GSM8K, MATH)
+    tool: fetch_mcq.py
+    script: scripts/fetch_mcq.py
+    note: train splits only (ARC also validation); GSM8K / MATH items only with verdict "clean" in the math benchmark collection
+  # part 1: language-following chat + DS-1000 slot answers (mix v6b)
+  - id: lang
+    kind: step
+    level: L1
+    label: "no-think chat: signature + doc comment in 9 languages, answer = the verified solution"
+    count: 15,725 rows
+    tool: fmt_build.py
+    script: [scripts/fmt_build.py, scripts/fix_chat_schema.py]
+    group: 1 language and DS-1000 format (v6b)
+    note: 8 languages x 1,500 (sh 1,225) from S3 + 4,000 Python from S1; 7 phrasings; receipt SC/claude_fmtdata_20261127/p1/build.json
+  - id: ds
+    kind: step
+    level: L1
+    label: re-render S2 tasks in DS-1000 layouts (code block / function)
+    count: 15,000 tasks
+    tool: fmt_build.py
+    script: scripts/fmt_build.py
+    group: 1 language and DS-1000 format (v6b)
+    note: 10,000 code-block + 5,000 function layout (1,332 skipped for function shape)
+  - id: dsx
+    kind: gate
+    level: L2
+    label: passes 3 input cases twice and the copy-the-inputs mutant fails
+    count: 99.9% kept
+    tool: exec_fmt.py
+    script: [scripts/exec_fmt.py, scripts/exec_runner_fmt.py, scripts/fmt_exec.sbatch]
+    group: 1 language and DS-1000 format (v6b)
+    note: 14,989 of 15,000 (code block 9,995, function 4,994); job 65380610
+  - id: o_lang
+    kind: output
+    label: cc_fmt_lang__le8k
+    count: 15,725 chats, ~17.8M tokens
+    group: 1 language and DS-1000 format (v6b)
+    note: SC/claude_fmtdata_20261127/p1/cc_fmt_lang__le8k; response-only loss (SFT routing list)
+  - id: o_ds
+    kind: output
+    label: code_fmt_ds
+    count: 14,989 docs, 25M chars
+    tool: render_ds.py
+    script: scripts/render_ds.py
+    group: 1 language and DS-1000 format (v6b)
+    note: SC/claude_fmtdata_20261127/p1/code_fmt_ds
+  # part 2: S4 stdin problems (mix v7)
+  - id: s4r
+    kind: step
+    level: L1
+    label: L3 tasks with ≥3 literal argument tuples; single / multi input layout 50/50
+    count: 24,000 requests
+    tool: make_requests_s4.py
+    script: [scripts/make_requests_s4.py, scripts/prompts_s4.py]
+    group: 2 stdin problems S4 (v7)
+    note: 12,041 single / 11,959 multi; SC/claude_fmtdata_20261127/s4/requests_s4.jsonl; job 65382611
+  - id: s4g
+    kind: step
+    level: L5
+    label: teacher writes statement, solution, encoder and decoder
+    count: 24,000 responses
+    tool: gen_client.py (codesyn)
+    script: scripts/s4v_gen.sbatch
+    group: 2 stdin problems S4 (v7)
+    note: job 65391703 (bprod 66 nodes), thinking on, max 24,000 new tokens; the same fleet answered the Flash-Next verification requests
+  - id: s4x
+    kind: gate
+    level: L2
+    label: "reproduces the reference on encoded cases and the statement sample; single: multi-test mutant fails"
+    count: 66% of parsed kept
+    tool: exec_s4.py
+    script: [scripts/exec_s4.py, scripts/exec_runner_s4.py]
+    group: 2 stdin problems S4 (v7)
+    note: 14,562 of 22,071 parsed (single 7,668, multi 6,894); 1,727 truncated and 202 unparsable responses
+  - id: s4d
+    kind: gate
+    level: L2
+    label: 13-token windows + exact statement vs code benchmarks (layout boilerplate ignored)
+    count: 83% kept
+    tool: s4_render.py
+    script: scripts/s4_render.py
+    group: 2 stdin problems S4 (v7)
+    note: 2,469 dropped -> 12,093 (single 5,399, multi 6,694); 13-grams shared by >= 30 of our statements ignored; job 65404211
+  - id: o_stdin
+    kind: output
+    label: code_fs_stdin
+    count: 7,861 docs, 19.0M chars
+    group: 2 stdin problems S4 (v7)
+    note: 4,232 one-shot pairs + 3,629 single problems, LiveCodeBench completion layout; SC/claude_fmtdata_20261127/v7/code_fs_stdin
+  - id: o_stdin_chat
+    kind: output
+    label: cc_fmt_stdin__le8k
+    count: 3,023 chats, 1.56M tokens
+    group: 2 stdin problems S4 (v7)
+    note: SC/claude_fmtdata_20261127/v7/cc_fmt_stdin__le8k; response-only loss
+  # part 3: code few-shot documents (mix v6c)
+  - id: fsb
+    kind: step
+    level: L1
+    label: "items: mbpp (task + 3 asserts + solution), crux (function f, input, output)"
+    tool: fs_build.py
+    script: scripts/fs_build.py
+    group: 3 code few-shot (v6c)
+    note: read from the two S4 request files (48,000 rows of verified L3 tasks); job 65384353; receipt SC/claude_fmtdata_20261127/fs/fs_build.json
+  - id: fsd
+    kind: gate
+    level: L2
+    label: 13-token windows vs code benchmarks
+    count: 1,036 items dropped
+    tool: fs_build.py
+    script: scripts/fs_build.py
+    group: 3 code few-shot (v6c)
+  - id: fsx
+    kind: gate
+    level: L2
+    label: "mbpp: asserts pass twice; crux: f(input) matches value, type and repr twice"
+    count: 99.9% kept
+    tool: exec_code.py
+    script: [scripts/exec_code.py, scripts/exec_runner_code.py, scripts/fs_exec.sbatch]
+    group: 3 code few-shot (v6c)
+    note: mbpp 17,789 of 17,794, crux 14,857 of 14,871; job 65384568
+  - id: fsr
+    kind: step
+    level: L1
+    label: compose k-shot documents (mbpp k 1-4, crux k 1-3)
+    tool: fs_render.py
+    script: scripts/fs_render.py
+    group: 3 code few-shot (v6c)
+  - id: o_mbpp
+    kind: output
+    label: code_fs_mbpp
+    count: 17,789 docs, 85.0M chars
+    group: 3 code few-shot (v6c)
+    note: SC/claude_fmtdata_20261127/fs/code_fs_mbpp
+  - id: o_crux
+    kind: output
+    label: code_fs_crux
+    count: 14,857 docs, 16.8M chars
+    group: 3 code few-shot (v6c)
+    note: SC/claude_fmtdata_20261127/fs/code_fs_crux
+  # part 4: general few-shot documents, cross-model verified (mix v7)
+  - id: gi
+    kind: gate
+    level: L2
+    label: exact + 13-token windows vs evaluation prompts incl. their exemplars
+    count: 2,283 items dropped
+    tool: gen_items.py
+    script: scripts/gen_items.py
+    group: 4 general few-shot, cross-model verified (v7)
+    note: 2,221 by 13-gram, 62 exact; 209 malformed; index of 48 files; job 65386267; receipt SC/claude_fmtdata_20261127/gen/gen_items.json
+  - id: verifiers
+    kind: input
+    label: verifiers Flash-Next, Qwen3.8-27B, MiniMax-M3.1-Flash (BF16 conversion, 796 GiB)
+    tool: minimax_bf16.py
+    script: [scripts/minimax_bf16.py, scripts/fleet_node_fmt.sh]
+    group: 4 general few-shot, cross-model verified (v7)
+    note: conversion job 65393913; MiniMax served TP4 x PP5 on 5 nodes
+  - id: mimo
+    kind: input
+    label: MiMo-V2.6-Flash verifier
+    dropped: true
+    group: 4 general few-shot, cross-model verified (v7)
+    note: generated only "," on A100 / vLLM 0.30, also after a full BF16 conversion; dropped 2026-11-28
+  - id: gv
+    kind: gate
+    level: L3
+    label: all three verifiers answer correctly without seeing the gold answer
+    count: 81% kept
+    tool: gen_score.py
+    script: [scripts/verify2.sbatch, scripts/gen_client_fmt.py, scripts/gen_score.py]
+    group: 4 general few-shot, cross-model verified (v7)
+    note: >-
+      64,281 of 79,199 (mcq 41,509/53,448, hswag 10,556/12,810, gsm 6,915/7,350, math 5,301/5,591). Flash-Next answers
+      from job 65391703, Qwen3.8-27B + MiniMax from job 65397751, scoring job 65403645; receipt gen/score_all3/gen_score.json.
+  - id: gr
+    kind: step
+    level: L1
+    label: compose k-shot documents in evaluation-style layouts
+    tool: gen_render.py
+    script: scripts/gen_render.py
+    group: 4 general few-shot, cross-model verified (v7)
+    note: job 65404141; receipt SC/claude_fmtdata_20261127/v7/gen_render.json
+  - id: o_mcq
+    kind: output
+    label: gen_fs_mcq
+    count: 52,065 docs, 64.2M chars
+    group: 4 general few-shot, cross-model verified (v7)
+  - id: o_gsm
+    kind: output
+    label: gen_fs_gsm
+    count: 6,915 docs, 23.1M chars
+    group: 4 general few-shot, cross-model verified (v7)
+  - id: o_math
+    kind: output
+    label: gen_fs_math
+    count: 5,301 docs, 14.0M chars
+    group: 4 general few-shot, cross-model verified (v7)
+  - id: mix
+    kind: mixture
+    ref: code.mix.lanacoder
+    label: LANA-Coder stage 2 v7-v11 (installed as v6b, v6c, v7)
+    note: v6b and v6c were installed on 2026-11-27 and superseded by v7 before training resumed; all nine groups first trained in v7 from step 300566.
+edges:
+  - [codesyn, lang, S3 + S1 tasks]
+  - [codesyn, ds, S2 tasks]
+  - [lang, o_lang, "15,725"]
+  - [ds, dsx, "15,000"]
+  - [dsx, o_ds, "14,989"]
+  - [l3, s4r]
+  - [s4r, s4g, "24,000"]
+  - [s4g, s4x, "22,071 parsed"]
+  - [s4x, s4d, "14,562"]
+  - [s4d, o_stdin, "12,093 problems"]
+  - [s4d, o_stdin_chat, 25% of problems]
+  - [l3, fsb, "via S4 request files (48,000 rows)"]
+  - [fsb, fsd]
+  - [fsd, fsx, "32,665"]
+  - [fsx, fsr, "32,646"]
+  - [fsr, o_mbpp]
+  - [fsr, o_crux]
+  - [pub, gi]
+  - [gi, gv, "79,199"]
+  - [verifiers, gv]
+  - [mimo, gv, dropped]
+  - [gv, gr, "64,281"]
+  - [gr, o_mcq]
+  - [gr, o_gsm]
+  - [gr, o_math]
+  - [o_lang, mix, v6b]
+  - [o_ds, mix, v6b]
+  - [o_mbpp, mix, v6c]
+  - [o_crux, mix, v6c]
+  - [o_stdin, mix, v7]
+  - [o_stdin_chat, mix, v7]
+  - [o_mcq, mix, v7]
+  - [o_gsm, mix, v7]
+  - [o_math, mix, v7]

@@ -1,0 +1,180 @@
+id: code.synth.codesyn_exercises
+title: Teacher-synthesized verified exercises (S1/S2/S3)
+domain: code
+stage: synth
+owner: claude-623cf627
+status: frozen
+updated: 2026-12-06
+summary: >-
+  A teacher writes new library-call tasks (S1), data-science questions (S2) and 8-language translations of verified
+  Python exercises (S3), each with a reference solution and tests. A task is kept when its tests pass twice, at least one
+  semantic mutant fails them, and it shares no 13-token window with any reported code benchmark. Kept tasks are rendered
+  as plain documents for LANA-Coder stage 2; S3 was replaced by S3b after its TS/JS documents were found to carry the
+  MultiPL-E test harness.
+targets: [BigCodeBench, DS-1000, HumanEval-X, MultiPL-E]
+teacher: Qwen3.8-Flash-Next BF16 (thinking on, max 48k new tokens; 33 two-node instances)
+nodes:
+  - id: codedocs
+    kind: pipeline
+    ref: code.pretrain.code_groups_8k
+    label: LANA-Coder stage-1 code-document groups
+    note: >-
+      code_stack_v3_train_nd, code_nemotron_v3match_nd, code_l2_t1_nd, code_codex_raw_nd, code (lines of
+      W/claude_lanacoder_20261119/manifest_b/stage1.txt). Used only as seeds, never as training text.
+  - id: l3
+    kind: pipeline
+    ref: code.synth.l3_exec_verify
+    label: code_ultra_l3_exec verified Python exercises
+    note: rows with language python, >= 3 asserts, 300-6000 chars; 400,185 sources read for the production requests.
+  - id: seeds
+    kind: step
+    level: L2
+    label: top-level Python functions that use BigCodeBench / DS-1000 libraries
+    count: 602k seeds
+    tool: seeds_s1.py
+    script: scripts/seeds_s1.py
+    note: >-
+      1,317 files, 37,998 library combinations, per-combination and per-library caps. Only library names come from the
+      benchmarks. SC/claude_codesyn_20261123/seeds/s1_seeds_v1.jsonl(.summary.json), job 65180367.
+  - id: r1
+    kind: step
+    level: L1
+    label: "S1 requests: library-call function task (BigCodeBench shape)"
+    count: 200,000 requests
+    tool: make_requests.py
+    script: [scripts/make_requests.py, scripts/prompts.py]
+    group: requests
+    note: seeds sampled by sqrt(1 + BCB library count); job 65253309 -> SC/claude_codesyn_20261123/prod_req_v1
+  - id: r2
+    kind: step
+    level: L1
+    label: "S2 requests: pandas / numpy / scipy / sklearn question (DS-1000 shape)"
+    count: 155,715 requests
+    tool: make_requests.py
+    script: [scripts/make_requests.py, scripts/prompts.py]
+    group: requests
+    note: 200k were requested; only 155,715 seeds use an S2 library (job 65253309 log).
+  - id: r3
+    kind: step
+    level: L1
+    label: "S3 requests: translate to Go, TS, PHP, C#, Java, JS, C++, Bash"
+    count: 200,000 requests
+    tool: make_requests_s3.py
+    script: [scripts/make_requests_s3.py, scripts/prompts.py]
+    group: requests
+    note: go 50k, ts 30k, php 30k, csharp 24k, java 24k, js 16k, cpp 16k, sh 10k (ledger 2026-11-25T17:28Z).
+  - id: gen
+    kind: step
+    level: L5
+    label: teacher writes task + reference solution + tests
+    count: 165,657 responses (30% of requests)
+    tool: gen_client.py
+    script: [scripts/gen_client.py, scripts/production.sbatch, scripts/dedupe_union.py]
+    note: >-
+      Production job 65262511 (bprod, 66 nodes, 2026-11-26 05:10Z until its time limit 11-27 05:13Z). Unique ids after
+      dedupe_union.py: s1 53,288, s2 66,365, s3 46,004. Pilot jobs 65194202, 65209737; pilot re-execution 65253256.
+  - id: x1
+    kind: gate
+    level: L2
+    label: "S1: unittest passes twice and ≥1 semantic AST mutant fails"
+    count: 77% of executed kept
+    tool: exec_s1.py
+    script: [scripts/exec_s1.py, scripts/exec_runner.py, scripts/exec_prod2.sbatch]
+    group: contained execution
+    note: 34,467 of 44,642 executed; 36,179 passed twice, 1,712 dropped as weak tests. BigCodeBench evaluate image, job 65332438.
+  - id: x2
+    kind: gate
+    level: L2
+    label: "S2: result equals an independent expected on 3 cases, twice; a mutant fails"
+    count: 76% of executed kept
+    tool: exec_s1.py --kind s2
+    script: [scripts/exec_s1.py, scripts/exec_runner.py]
+    group: contained execution
+    note: 49,767 of 65,142 executed; 61,100 passed, 11,333 dropped as weak tests.
+  - id: x3
+    kind: gate
+    level: L2
+    label: "S3: compiles, tests pass twice, a still-compiling mutant fails"
+    count: 87% of executed kept
+    tool: exec_s3.py
+    script: [scripts/exec_s3.py, scripts/exec_runner_ml.py]
+    group: contained execution
+    note: >-
+      38,386 of 44,192 executed (go 10,529, ts 5,903, php 5,256, java 4,894, csharp 4,701, js 3,010, cpp 2,813,
+      sh 1,280); 4,018 weak tests, 1,788 compile/test failures. multipl_e_eval image.
+  - id: dec
+    kind: gate
+    level: L2
+    label: 13-token windows + exact prompt vs all reported code benchmarks
+    count: kept S1 96%, S2 86%, S3 96%
+    tool: decontam_render.py
+    script: scripts/decontam_render.py
+    note: >-
+      Index of 35 files, 796,571 13-grams, 20,227 prompts. Dropped by 13-gram: S1 1,348, S2 7,068, S3 1,558; exact
+      prompt matches 0. Receipt SC/claude_codesyn_20261123/prod/render_20261127/decontam.json.
+  - id: render
+    kind: step
+    level: L1
+    label: render plain documents (S1/S3 solution + tests, S2 question/answer)
+    tool: decontam_render.py
+    script: scripts/decontam_render.py
+  - id: o1
+    kind: output
+    label: code_syn_s1
+    count: 33,119 docs, 85.4M tokens
+    note: SC/claude_codesyn_20261123/prod/render_20261127/s1 (32 parts); tokens = chars / 3.3
+  - id: o2
+    kind: output
+    label: code_syn_s2
+    count: 42,699 docs, 20.6M tokens
+    note: SC/claude_codesyn_20261123/prod/render_20261127/s2 (32 parts)
+  - id: o3
+    kind: output
+    label: code_syn_s3
+    count: 36,828 docs, 30.7M tokens
+    dropped: true
+    note: >-
+      SC/claude_codesyn_20261123/prod/render_20261127/s3. TS/JS documents end with the MultiPL-E harness; weight 0 since
+      mix v10 (its manifest lines stay because manifests are append-only).
+  - id: strip
+    kind: gate
+    level: L2
+    label: cut the TS/JS test harness; drop docs without a clean, balanced solution
+    count: 97.5% kept
+    tool: strip_s3_harness.py
+    script: scripts/strip_s3_harness.py
+    note: ts 5,561 stripped / 69 dropped; js 2,047 stripped / 852 dropped; other languages unchanged. Receipt render_20261201_s3b/strip.json.
+  - id: o3b
+    kind: output
+    label: code_syn_s3b
+    count: 35,907 docs, ~28.0M tokens
+    note: SC/claude_codesyn_20261123/prod/render_20261201_s3b (32 parts); 92.41M chars counted 2026-12-06, tokens = chars / 3.3
+  - id: mix
+    kind: mixture
+    ref: code.mix.lanacoder
+    label: LANA-Coder stage 2 v7-v11 (added in v6; s3 -> s3b in v10)
+    note: v6 installed 2026-11-27 but never trained; first trained in v7 from step 300566; v10 accepted at the step-304000 resume.
+edges:
+  - [codedocs, seeds]
+  - [seeds, r1, 602k seeds]
+  - [seeds, r2, S2-library seeds]
+  - [l3, r3]
+  - [r1, gen, "200,000"]
+  - [r2, gen, "155,715"]
+  - [r3, gen, "200,000"]
+  - [gen, x1, "S1 53,288 (44,642 parsed)"]
+  - [gen, x2, "S2 66,365 (65,142 parsed)"]
+  - [gen, x3, "S3 46,004 (44,192 parsed)"]
+  - [x1, dec, "34,467"]
+  - [x2, dec, "49,767"]
+  - [x3, dec, "38,386"]
+  - [dec, render, "112,646"]
+  - [render, o1]
+  - [render, o2]
+  - [render, o3]
+  - [o3, strip, "36,828"]
+  - [strip, o3b, "35,907"]
+  - [o1, mix, v7+]
+  - [o2, mix, v7+]
+  - [o3, mix, v7-v9]
+  - [o3b, mix, v10-v11]

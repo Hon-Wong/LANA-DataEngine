@@ -1,0 +1,133 @@
+id: code.synth.exec_reasoning
+title: Execution-reasoning data (output/input prediction, traces)
+domain: code
+stage: synth
+owner: claude-623cf627
+status: frozen
+updated: 2026-12-06
+summary: >-
+  Run short standard-library Python functions (OpenCodeInstruct, raw UltraData-Code L3, KodCode, procedural programs)
+  on test and mutated inputs in a CPU sandbox and render the recorded outputs and line-by-line state as CRUXEval-style
+  output-prediction, input-prediction and trace documents; public CodeI/O rows whose first answer passed execution are
+  added as chat data.
+targets: [CRUXEval (CRUX-O, CRUX-I)]
+teacher: none (labels come from execution; no model)
+nodes:
+  # --- sources ---
+  - {id: oci, kind: input, label: "OpenCodeInstruct (code block + unit_tests)", count: "v1 1.0M rows / v2 4.0M rows",
+     note: "v1 = files 0,5,...,45 of 50 (5 x 20k-row slices each); v2 = the other 40 files"}
+  - {id: l3, kind: input, label: "UltraData-Code L3 Python, raw solution + test columns", count: "v1 ~0.94M rows / v2 19.78M rows",
+     note: "Raw release under SC/data/UltraData-Code/data/UltraData-Code-L3/py, not the execution-verified group of
+            code.synth.l3_exec_verify: every function is re-executed here. v1 = 60 row groups; v2 = all 1,263 remaining
+            row groups (one lost to a RecursionError, see LOG.md)."}
+  - {id: kod, kind: input, label: "KodCode-V1 (solution + pytest; no use_with_caution)", count: "v1 only, ~0.48M rows"}
+  - {id: syn, kind: step, level: L5, label: "procedural programs over builtin str/list/dict/int ops (no model)",
+     count: "v1 200k / v2 1.8M programs", tool: lx_synth.py, script: scripts/src/lx_synth.py,
+     note: "v1 blocks blk000-039, v2 blk040-399, 5,000 programs each"}
+  - {id: units, kind: step, level: L1, label: "work units (v2 = units v1 did not use)", count: "v1 645 / v2 1,823 units",
+     tool: make_units.py / make_units_v2.py, script: [scripts/src/make_units.py, scripts/src/make_units_v2.py]}
+  # --- build (lx_build.py, per unit) ---
+  - {id: extract, kind: gate, level: L2,
+     label: "extract f: stdlib only, no I/O/random/time, <=3 helpers, <=1,500 chars, <=40 lines, literal test inputs",
+     count: "63% of rows kept", tool: lx_common.py, script: [scripts/src/lx_common.py, scripts/src/lx_build.py],
+     note: "v2: 25,583,847 rows -> 16,233,427 functions; v1: 2,633,302 -> 1,663,055"}
+  - {id: run, kind: step, level: L5, label: "sandboxed run on test + mutated inputs; record outputs and line-level state",
+     tool: lx_sandbox.py, script: scripts/src/lx_sandbox.py,
+     note: "fork per function, RLIMIT_AS 1.5 GB, no file writes, 0.3 s per input, import whitelist, unshare -rn"}
+  - {id: det, kind: gate, level: L2,
+     label: "same output under 2 hash seeds (+4 for set users); output repr <=200 chars and round-trips",
+     count: "~98.5% of functions kept (v2)",
+     note: "v2 build_stats: no_ok_input 221,633 + no_valid_input 13,276 + fatal 534 of 16,233,427 functions"}
+  - {id: render, kind: step, level: L5, label: "select cases; render out / in / trace (CRUXEval layout)", tool: lx_common.py,
+     note: "<=2 out, 1 in, 1 trace per function; trace = settrace on f, >40 steps shown as first 24 + last 12"}
+  - {id: decon, kind: gate, level: L2,
+     label: "13-gram + exact containment + AST match vs CRUXEval, HumanEval, MBPP(+), MultiPL-E, LCB, OJBench, BCB",
+     count: "~2.5% of functions dropped (v2)", tool: lx_bench.py, script: scripts/src/lx_bench.py,
+     note: "v2: 405,006 functions + 231,059 rendered cases dropped; v1: 57,930 functions + 25,190 cases"}
+  # --- pack ---
+  - {id: dedup1, kind: gate, level: L2, label: "v1: global dedup by alpha-canonical AST hash", count: "67% of functions kept",
+     tool: lx_pack.py, script: scripts/src/lx_pack.py, note: "1,577,799 -> 1,059,598 functions"}
+  - {id: cap1, kind: gate, level: L2, label: "v1: per-format case caps (out 1.3M, in 0.6M, trace 1.1M, synth 200k each)",
+     count: "out 80%, in 80%, trace 100%, synth-out 59% of cases kept"}
+  - {id: dedup2, kind: gate, level: L2, label: "v2: skip AST hashes already in v1, then dedup within v2; no caps",
+     count: "60% of functions kept", tool: lx_pack_v2.py, script: [scripts/src/lx_pack_v2.py, scripts/patch_lx_v2.py],
+     note: "15,588,893 functions: 4,760,377 already in v1, 1,545,435 duplicates, 9,283,081 kept"}
+  - {id: verify, kind: gate, level: L2, label: "re-execute 4,000 sampled docs per group under 2 unseen seeds; decon re-check",
+     count: "v2 27,472/27,472 cases pass; v1 1 failure in 27,337", tool: lx_verify.py,
+     script: [scripts/src/lx_verify.py, scripts/src/lx_verify_v2.py]}
+  # --- CodeI/O branch ---
+  - {id: cio, kind: pipeline, ref: code.pretrain.public_reasoning_sets, label: "IFM/Code-Reasoning codeio @e971bd78",
+     count: "9.13M rows", note: "12 parquet files, sha256-verified download (65452060)"}
+  - {id: cio_ver, kind: gate, level: L2, label: "first answer verified: last turn is 'Correct output!' or 'Correct input!'",
+     count: "48% kept", tool: lc_build_cio.py, script: scripts/codeio/lc_build_cio.py}
+  - {id: cio_dd, kind: gate, level: L2, label: "exact prompt dedup + 13-gram decon vs 13 code benchmarks", count: "94% kept",
+     script: scripts/codeio/lc_common.py, note: "235,253 duplicates, 32,447 decon hits"}
+  - {id: cio_render, kind: step, level: L1, label: "chat template, loss on responses only (+ plain-doc twin)",
+     tool: lc_build_cio.py}
+  - {id: cio_len, kind: gate, level: L2, label: "rendered length <= 8K tokens", count: "97.7% kept"}
+  - {id: cio_ds, kind: gate, level: L2, label: "DS-1000 13-gram audit (missed by the first decon)", count: "663 rows dropped",
+     tool: ds_audit_codeio.py + ds_drop_codeio.py,
+     script: [scripts/codeio/ds_audit_codeio.py, scripts/codeio/ds_drop_codeio.py, scripts/codeio/doc_ingest.py]}
+  # --- held-out exclusion ---
+  - {id: e0cset, kind: pipeline, ref: code.eval.e0c_heldout, label: "E0c held-out repos, keys, bands, ids"}
+  - {id: e0c, kind: gate, level: L2, label: "E0c exclusion: repo, exact key, MinHash band, held-out id, function-hash closure",
+     count: "v2 exec 1,909 docs dropped (0.01%); codeio 0", tool: claude_e0c_exclude.py,
+     script: [scripts/e0c/claude_e0c_exclude.py, scripts/e0c/claude_e0c_excl.sbatch],
+     note: "drops out 973, in 435, trace 501, synth 0 (by held-out id / function closure only). v1 groups: not recorded."}
+  # --- outputs ---
+  - {id: o1_out, kind: output, label: code_exec_out, count: "666k docs, ~0.30B tokens", group: "v1, frozen 11-15"}
+  - {id: o1_in, kind: output, label: code_exec_in, count: "308k docs, ~0.14B tokens", group: "v1, frozen 11-15"}
+  - {id: o1_trace, kind: output, label: code_exec_trace, count: "648k docs, ~0.52B tokens", group: "v1, frozen 11-15"}
+  - {id: o1_synth, kind: output, label: code_exec_synth, count: "332k docs, ~0.15B tokens", group: "v1, frozen 11-15"}
+  - {id: o2_out, kind: output, label: code_exec_out_v2, count: "7.25M docs, ~3.52B tokens", group: "v2, frozen 11-28"}
+  - {id: o2_in, kind: output, label: code_exec_in_v2, count: "3.37M docs, ~1.62B tokens", group: "v2, frozen 11-28"}
+  - {id: o2_trace, kind: output, label: code_exec_trace_v2, count: "5.78M docs, ~4.92B tokens", group: "v2, frozen 11-28"}
+  - {id: o2_synth, kind: output, label: code_exec_synth_v2, count: "3.49M docs, ~1.49B tokens", group: "v2, frozen 11-28"}
+  - {id: o_cio, kind: output, label: code_sft_codeio, count: "4.04M rows, 7.57B tokens (5.72B answer)",
+     group: "CodeI/O, frozen 11-29", note: "plain-doc twin code_sft_codeio_doc (same rows) was built but is in no mixture"}
+  # --- mixtures ---
+  - {id: mix_a1, kind: mixture, ref: code.mix.lanacode_micro_a1, label: "A1 code microanneal (11-15, 2,500 steps; validation)",
+     note: "exec traces 3.3% of the A1 stream; decay from r6 271485; same mixture id as code.synth.l3_exec_verify"}
+  - {id: mix_lc, kind: mixture, ref: code.mix.lanacoder, label: "LANA-Coder stage 2 v8+ (CRUX-type x0.5 from v9)",
+     note: "added in v8 (11-29); v8 weights never trained; first persisted training under v10 from step 303500, then v11"}
+edges:
+  - [oci, units]
+  - [l3, units]
+  - [kod, units]
+  - [syn, units]
+  - [units, extract, "v1 2.63M / v2 25.58M rows"]
+  - [extract, run, "v1 1.66M / v2 16.23M functions"]
+  - [run, det]
+  - [det, render]
+  - [render, decon]
+  - [decon, dedup1, "v1 1.58M functions"]
+  - [decon, dedup2, "v2 15.59M functions"]
+  - [dedup1, cap1, "1.06M functions"]
+  - [cap1, verify, "v1 1.95M docs"]
+  - [dedup2, verify, "v2 9.28M functions, 19.89M docs"]
+  - [verify, o1_out]
+  - [verify, o1_in]
+  - [verify, o1_trace]
+  - [verify, o1_synth]
+  - [verify, e0c, "v2"]
+  - [cio, cio_ver, "9.13M rows"]
+  - [cio_ver, cio_dd, "4.41M"]
+  - [cio_dd, cio_render, "4.14M"]
+  - [cio_render, cio_len]
+  - [cio_len, cio_ds, "4.04M"]
+  - [cio_ds, e0c, "4,042,851"]
+  - [e0cset, e0c]
+  - [e0c, o2_out]
+  - [e0c, o2_in]
+  - [e0c, o2_trace]
+  - [e0c, o2_synth]
+  - [e0c, o_cio]
+  - [o1_out, mix_a1]
+  - [o1_in, mix_a1]
+  - [o1_trace, mix_a1]
+  - [o1_synth, mix_a1]
+  - [o2_out, mix_lc]
+  - [o2_in, mix_lc]
+  - [o2_trace, mix_lc]
+  - [o2_synth, mix_lc]
+  - [o_cio, mix_lc]

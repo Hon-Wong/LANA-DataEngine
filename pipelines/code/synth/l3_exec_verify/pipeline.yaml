@@ -1,0 +1,137 @@
+id: code.synth.l3_exec_verify
+title: L3 exercise execution verification
+domain: code
+stage: synth
+owner: claude-623cf627
+status: frozen
+updated: 2026-12-06
+summary: >-
+  Run every UltraData-Code L3 exercise (task, solution, test) in a sandbox and keep a row only if its own solution
+  passes its own test and the test makes at least one real check. 80.0M rows in 9 languages became 9 pretraining
+  groups with 37.8M rows / ~48.3B tokens (Oct-Nov 2026). A side branch regenerated Python/C++ answers with a teacher
+  against repaired tests; it was published on Hugging Face and frozen but never entered training.
+targets: [EvalPlus, MBPP, MultiPL-E, HumanEval-X]
+teacher: "none for the execution-verified groups; regenerated-SFT side branch only: Qwen3.8-Flash-Next BF16 (answers and test repair)"
+direction: LR
+nodes:
+  - id: l3
+    kind: input
+    label: "UltraData-Code L3 (openbmb): task + analysis + solution + test"
+    count: "~80.0M rows executed, 9 of 11 languages"
+    note: "SC/data/UltraData-Code/data/UltraData-Code-L3/{py,cpp,java,js,rs,sh,go,cs,php,rb,r}; rb and r were never run"
+
+  # ---- phase 1: Python + C++ -------------------------------------------------------------------------------------
+  - {id: p1_py, kind: step, level: L2, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: "Python: solution + test, python -I", count: "1,323 row groups / 20.75M rows", tool: l3_filter_all.py + l3_verify.py, script: [scripts/p1_py_cpp/l3_filter_all.py, scripts/p1_py_cpp/l3_verify.py]}
+  - {id: p1_cpp, kind: step, level: L2, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: "C++: g++ -std=c++17 -O2, then run", count: "1,503 row groups / 22.6M rows", tool: l3_filter_all(_v2).py + l3_verify.py, script: [scripts/p1_py_cpp/l3_filter_all_v2.py, scripts/p1_py_cpp/l3_verify.py], note: "1,897 units by Claude l3_filter_all.py (fleet 60765929 and successors); 928 by Codex filter_recovery.py with a byte-identical l3_verify.py; 1 by a Codex bounded executor"}
+  - {id: p1_pass, kind: gate, level: L2, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: "exit 0 and test has >= 1 assert", count: "46.3% kept (20,085,766 rows)", note: "fails: 16,680,381 assert, 4,341,204 compile, 2,230,361 runtime, 7,313 no-assert pass, 5,863 timeout"}
+  - {id: p1_union, kind: step, level: L1, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: "union manifest of all 2,826 units", tool: publish_original_filter_union.py, script: scripts/p1_py_cpp/publish_original_filter_union.py, note: "W/takeover_20261019/fastclean/original_filter_union/units.jsonl"}
+  - {id: p1_dd, kind: gate, level: L2, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: "exact + MinHash near-dedup vs all pools; strict 13-gram decontam (HumanEval, MBPP, LCB, OJBench)", count: "99.93% kept (14,685 decontam, 77 near-dup, 4 other)", tool: c8k.py (set l3), script: scripts/p1_py_cpp/c8k.py, note: "10-31; summary CM/code8k_build/summaries/l3_keep_summary.json"}
+  - {id: out_exec, kind: output, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: code_ultra_l3_exec, count: "13,446,773 rows / 17.81B tokens", note: "CM/data_mix20261031_code8k/code_ultra_l3_exec (185 files)"}
+  - {id: out_codex, kind: output, group: "Oct 10-20: Python + C++ (Claude + Codex units)", label: code_ultra_l3_exec_codex, count: "6,624,227 rows / 8.74B tokens", note: "CM/data_mix20261031_code8k/code_ultra_l3_exec_codex (181 files)"}
+
+  # ---- phase 2: regenerated SFT side branch ----------------------------------------------------------------------
+  - {id: fleet, kind: pipeline, ref: all.serve.teacher_judge_fleet, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "Qwen3.8-Flash-Next fleet (BF16)"}
+  - {id: p2_gen, kind: step, level: L5, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "task-only answer: one user message, no system prompt, thinking medium", tool: Codex L3 producer (question/source dual-key dedup queue), note: "Codex code under rl_code/codex_l3_direct_recovery_20261016 (l3_shared.py, l3_direct.py); not copied"}
+  - {id: p2_ext, kind: step, level: L1, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "extract exactly one implementation", tool: task_code_extractor.py (extractor v3), script: scripts/p2_regen_sft/task_code_extractor.py}
+  - {id: p2_orig, kind: gate, level: L2, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "new answer passes the ORIGINAL test", count: "~2% of requests admitted", dropped: true, note: "replaced by test repair on 10-18: most failing original tests are wrong"}
+  - {id: p2_fix, kind: step, level: L4, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "test repair: teacher sees task + original test, never a solution", tool: gen_testfix.py + gen_prod.py, script: [scripts/p2_regen_sft/gen_testfix.py, scripts/p2_regen_sft/gen_prod.py], note: "prod_v1 on ~1.04M failed Codex Python answers; prod_v2 on 15,572,321 deduplicated assert-fail original rows (py + cpp)"}
+  - {id: p2_wit, kind: gate, level: L2, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "repaired test passes the new answer; >= max(2, half) asserts kept and reached", count: "~74% of repair requests usable (prod_v1)", tool: verify_prod.py + witness.py, script: [scripts/p2_regen_sft/verify_prod.py, scripts/p2_regen_sft/witness.py]}
+  - {id: p2_pub, kind: gate, level: L2, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "native render, no truncation, full-fit 16K/32K; question/source/answer dedup; benchmark exclusion", tool: publish_native.py, script: scripts/p2_regen_sft/publish_native.py}
+  - {id: p2_retry, kind: step, level: L5, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "retry2: fresh answer + fresh repaired test for not-admitted questions", count: "35,440 questions", note: "10-27 to 10-31; SC/lana/l3_retry2_20261027"}
+  - {id: out_hf, kind: output, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "HF LANA-research/LANA-Code-L3-Verified", count: "795,558 rows / 2.29B native tokens", note: "10-22/23, public + manual gate; prepared by rl_code/codex_l3_hf_release_20261022/prepare.py; release copy W/l3_hf_release_20261022/release"}
+  - {id: out_frz, kind: output, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "l3_freeze_20261104 (retry2 SFT)", count: "3,557 rows / 23.7M native tokens", tool: freeze_l3.py, script: scripts/p2_regen_sft/freeze_l3.py, note: "CM/l3_freeze_20261104/published"}
+  - {id: l2gen, kind: step, level: L5, group: "Oct 10 - Nov 4: regenerated Python/C++ SFT (side branch, not in training)", label: "L2 source-to-exercise generation (l2_v1)", count: "~1.07M of 1.47M seeds generated", dropped: true, note: "paused by the project lead 10-12, resumed 10-18, paused again 10-28 (USER_PAUSED marker)"}
+
+  # ---- phase 3: Java / JS / Rust / Shell ---------------------------------------------------------------------------
+  - {id: p3_java, kind: step, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "Java: batched javac (64 rows, one package each), java -ea", count: "1,233 row groups / 21.42M rows", tool: l3ext_run.py, script: scripts/p3_java_js_rs_sh/l3ext_run.py}
+  - {id: p3_js, kind: step, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "JS: node 20", count: "261 row groups / 6.13M rows", tool: l3_verify_ext2.py, script: [scripts/p3_java_js_rs_sh/l3_verify_ext2.py, scripts/p3_java_js_rs_sh/get_toolchains.sh]}
+  - {id: p3_rs, kind: step, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "Rust: rustc 1.82 --edition 2021, run", count: "61 of 63 row groups / 0.89M rows", tool: l3_verify_ext2.py, script: scripts/p3_java_js_rs_sh/l3_verify_ext2.py}
+  - {id: p3_sh, kind: step, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "Shell: bash", count: "15 of 16 row groups / 0.34M rows", tool: l3_verify_ext.py, script: scripts/p3_java_js_rs_sh/l3_verify_ext.py}
+  - {id: p3_pass, kind: gate, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "exit 0 and >= 1 check in the test (per-language regex)", count: "51.0% kept (java 49.4, js 59.7, rs 38.4, sh 24.7)", note: "steps inside fleet allocations 63105228 / 63217304"}
+  - {id: p3_dd, kind: gate, level: L2, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: "unit recheck; exact dedup vs 2.65B pool keys; 13-word decontam vs HE, MBPP, MultiPL-E, CRUXEval, LCB, BCB", count: "99.72% kept (40,479 decontam drops)", tool: lc_build.py, script: [scripts/p3_java_js_rs_sh/lc_build.py, scripts/p3_java_js_rs_sh/lc_common.py], note: "job 64500840; CM/data_mix_code_anneal_20261114"}
+  - {id: out_java, kind: output, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: code_ultra_l3_ext_java, count: "10,561,295 rows / 13.49B tokens"}
+  - {id: out_js, kind: output, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: code_ultra_l3_ext_js, count: "3,649,132 rows / 3.45B tokens"}
+  - {id: out_rs, kind: output, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: code_ultra_l3_ext_rs, count: "341,590 rows / 0.49B tokens"}
+  - {id: out_sh, kind: output, group: "Nov 2 run, Nov 14 freeze: Java, JS, Rust, Shell", label: code_ultra_l3_ext_sh, count: "84,288 rows / 0.10B tokens"}
+
+  # ---- phase 4: Go / C# / PHP -------------------------------------------------------------------------------------
+  - {id: p4_go, kind: step, level: L2, group: "Nov 28: Go, C#, PHP", label: "Go: go test (Go 1.23, GOPROXY=off), unshare -Urn", count: "108 row groups / 1.95M rows", tool: l3ext_run.py (11-02 runner), script: [scripts/p4_go_cs_php/claude_l3go_20261128.sbatch, scripts/p3_java_js_rs_sh/l3ext_run.py], note: "job 65412464"}
+  - {id: p4_cs, kind: step, level: L2, group: "Nov 28: Go, C#, PHP", label: "C#: MultiPL-E container, mcs -d:DEBUG, mono", count: "252 row groups / 3.61M rows", tool: l3_cspx.py, script: [scripts/p4_go_cs_php/l3_cspx.py, scripts/p4_go_cs_php/l3_cspx_inner.py, scripts/p4_go_cs_php/l3_cspx_run.sbatch], note: "job 65413823"}
+  - {id: p4_php, kind: step, level: L2, group: "Nov 28: Go, C#, PHP", label: "PHP: MultiPL-E container, php -d zend.assertions=1 -d assert.exception=1", count: "211 row groups / 2.31M rows", tool: l3_cspx.py, script: [scripts/p4_go_cs_php/l3_cspx.py, scripts/p4_go_cs_php/l3_cspx_inner.py], note: "job 65413823"}
+  - {id: p4_pass, kind: gate, level: L2, group: "Nov 28: Go, C#, PHP", label: "exit 0 and >= 1 check in the test", count: "39.8% kept (Go 45.7, C# 35.9, PHP 40.9)"}
+  - {id: p4_dd, kind: gate, level: L2, group: "Nov 28: Go, C#, PHP", label: "11-14 packaging: unit recheck, exact dedup, 13-word decontam", count: "99.78% kept (7,046 decontam drops)", tool: lc_build_l3x.py, script: [scripts/p4_go_cs_php/lc_build_l3x.py, scripts/p4_go_cs_php/claude_l3x_pool.sbatch], note: "job 65422978; W/claude_data_breakthrough_20261128/pool_l3x"}
+  - {id: p4_hx, kind: gate, level: L2, group: "Nov 28: Go, C#, PHP", label: "HumanEval-X overlap check", count: "0 rows dropped", note: "jobs 65434595 / 65435070; rl_code/claude_data_breakthrough_20261128/hxdecon (not copied)"}
+  - {id: e0c, kind: pipeline, ref: code.eval.e0c_heldout, group: "Nov 28: Go, C#, PHP", label: E0c code held-out set}
+  - {id: p4_e0c, kind: gate, level: L2, group: "Nov 28: Go, C#, PHP", label: "E0c exclusion: repo, exact key, MinHash band, held-out id", count: "0 rows dropped", tool: claude_e0c_exclude.py, script: scripts/p4_go_cs_php/claude_e0c_exclude.py, note: "job 65426448; receipts CM/heldout_code_20261115/exclude/receipts/code_ultra_l3_ext_{go,cs,php}.json"}
+  - {id: out_go, kind: output, group: "Nov 28: Go, C#, PHP", label: code_ultra_l3_ext_go, count: "886,899 rows / 1.04B tokens"}
+  - {id: out_cs, kind: output, group: "Nov 28: Go, C#, PHP", label: code_ultra_l3_ext_cs, count: "1,293,788 rows / 1.57B tokens"}
+  - {id: out_php, kind: output, group: "Nov 28: Go, C#, PHP", label: code_ultra_l3_ext_php, count: "942,853 rows / 1.57B tokens"}
+
+  # ---- training mixtures -------------------------------------------------------------------------------------------
+  - {id: mix_r6, kind: mixture, ref: all.mix.r6_pretrain, label: "8B r6 pretraining, cut8k layer (from 10-31)"}
+  - {id: mix_a1, kind: mixture, ref: code.mix.lanacode_micro_a1, label: "A1 code microanneal (11-15, 2,500 steps)", note: "8b/source_chain_lanacode_micro_A1_20261115; weights in rl_distill_notes/claude_lanacode_micro_20261115/build_arms.py"}
+  - {id: mix_lc, kind: mixture, ref: code.mix.lanacoder, label: "LANA-Coder stage 2 v8+ (from 11-29)"}
+
+edges:
+  - [l3, p1_py]
+  - [l3, p1_cpp]
+  - [p1_py, p1_pass]
+  - [p1_cpp, p1_pass, "43,350,888 rows"]
+  - [p1_pass, p1_union, "20,085,766"]
+  - [p1_union, p1_dd]
+  - [p1_dd, out_exec, "Claude units"]
+  - [p1_dd, out_codex, "Codex units"]
+  - [out_exec, mix_r6]
+  - [out_codex, mix_r6]
+  - [out_exec, mix_a1]
+  - [out_codex, mix_a1]
+
+  - [l3, p2_gen, "dual-key dedup tasks"]
+  - [fleet, p2_gen]
+  - [p2_gen, p2_ext]
+  - [p2_ext, p2_orig]
+  - [p2_ext, p2_fix, "failed answers (prod_v1)"]
+  - [p1_pass, p2_fix, "assert-fail rows (prod_v2)"]
+  - [fleet, p2_fix]
+  - [p2_fix, p2_wit]
+  - [p2_wit, p2_pub, "tiers A + B"]
+  - [p2_pub, out_hf, "main 789,311 + recovery 6,247"]
+  - [p2_pub, p2_retry, "not admitted"]
+  - [fleet, p2_retry]
+  - [p2_retry, out_frz, "3,557 admitted"]
+  - [fleet, l2gen]
+
+  - [l3, p3_java]
+  - [l3, p3_js]
+  - [l3, p3_rs]
+  - [l3, p3_sh]
+  - [p3_java, p3_pass]
+  - [p3_js, p3_pass]
+  - [p3_rs, p3_pass]
+  - [p3_sh, p3_pass, "28,780,048 rows"]
+  - [p3_pass, p3_dd, "14,676,804"]
+  - [p3_dd, out_java]
+  - [p3_dd, out_js]
+  - [p3_dd, out_rs]
+  - [p3_dd, out_sh]
+  - [out_java, mix_a1]
+  - [out_js, mix_a1]
+  - [out_rs, mix_a1]
+  - [out_sh, mix_a1]
+
+  - [l3, p4_go]
+  - [l3, p4_cs]
+  - [l3, p4_php]
+  - [p4_go, p4_pass]
+  - [p4_cs, p4_pass]
+  - [p4_php, p4_pass, "7,868,611 rows"]
+  - [p4_pass, p4_dd, "3,130,586"]
+  - [p4_dd, p4_hx, "3,123,540"]
+  - [p4_hx, p4_e0c]
+  - [e0c, p4_e0c]
+  - [p4_e0c, out_go]
+  - [p4_e0c, out_cs]
+  - [p4_e0c, out_php]
+  - [out_go, mix_lc]
+  - [out_cs, mix_lc]
+  - [out_php, mix_lc]

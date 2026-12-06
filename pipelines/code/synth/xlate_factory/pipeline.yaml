@@ -1,0 +1,247 @@
+id: code.synth.xlate_factory
+title: Multilingual translation factory
+domain: code
+stage: synth
+owner: claude-623cf627
+status: active
+updated: 2026-12-06
+summary: >-
+  Python problems with literal unit tests (KodCode-V1, OpenCodeInstruct) are screened on the Python side, their signatures
+  and tests are translated into C++, Java, JavaScript, TypeScript, PHP, C# and Bash with the MultiPL-E translators, and
+  Flash-Next writes each function body. Rows are kept only if they execute correctly and pass two-vote judge gates; the v4
+  batch is rendered without tests as code_xlate_kcfb / code_xlate_ocfb and is in LANA-Coder stage 2 since v11.
+targets: [MultiPL-E, HumanEval-X]
+teacher: >-
+  Qwen3.8-Flash-Next (BF16, no-think) for generation, the A3 problem judge, the A4 independent solver and the G row gate;
+  MiniMax-M3.1-Flash (BF16) for the cross-family problem vote (A7)
+direction: TD
+nodes:
+  # ---- inputs
+  - id: kodcode
+    kind: input
+    label: "KodCode-V1"
+    count: "484,097 rows"
+    note: "v1/v2 extraction read all rows; v4 adds only KodCodeF problems not in v1-v3 (by question_id)"
+  - id: oci
+    kind: input
+    label: "OpenCodeInstruct (OCI)"
+    count: "~5M rows (50 shards)"
+    note: "only rows whose own unit tests all pass and whose LLM judgement is 5/5"
+
+  # ---- Python-side problem screen (v4 batch; everything before any translation call)
+  - id: extract
+    kind: step
+    level: L1
+    group: "Python-side problem screen (v4 batch)"
+    label: "A: extract typed single-entry problems with literal asserts"
+    tool: xl_extract.py
+    script: [scripts/xl_extract.py, scripts/xl_extract_oci.py, scripts/xl_dropids.py, scripts/xl_prod_ab_v4.sbatch]
+    count: "712,615 new problems"
+    note: >-
+      >= 3 distinct `assert f(literal) == literal` cases, types inferred from all cases (conflict -> drop), helper functions
+      nested into the entry function; v4 flags --strip-trailing and --data-fences. OCI 748,618 extracted, 691,760 not in
+      earlier batches; KodCodeF 20,855 new. Job 65570413.
+  - id: a2
+    kind: gate
+    level: L2
+    group: "Python-side problem screen (v4 batch)"
+    label: "A2: Python reference passes every extracted case (sandbox)"
+    tool: xl_verify_py.py
+    script: scripts/xl_verify_py.py
+    count: "99.6% kept (OCI)"
+  - id: a1
+    kind: gate
+    level: L2
+    group: "Python-side problem screen (v4 batch)"
+    label: "A1: decontam, 13-token windows + exact statement vs code benchmarks"
+    tool: xl_decon.py
+    script: [scripts/xl_decon.py, scripts/decontam_render.py]
+    count: "89.8% kept (OCI)"
+  - id: a0
+    kind: gate
+    level: L2
+    group: "Python-side problem screen (v4 batch)"
+    label: "A0: statement MinHash near-dup (Jaccard >= 0.8) vs earlier batches"
+    tool: xl_neardup.py
+    script: scripts/xl_neardup.py
+    count: "81.4% kept (OCI)"
+  - id: a6
+    kind: gate
+    level: L2
+    group: "Python-side problem screen (v4 batch)"
+    label: "A6: at most 20 problems per function name"
+    tool: xl_namecap.py
+    script: [scripts/xl_namecap.py, scripts/xl_namecap_v4.sbatch]
+    count: "31.5% kept"
+    note: "v1/v2/v3 problems count first (146,493 problems over 49,542 names). Job 65576278."
+  - id: a5
+    kind: gate
+    level: L2
+    group: "Python-side problem screen (v4 batch)"
+    label: "A5: drop chat-style statements"
+    tool: xl_junk.py
+    script: scripts/xl_junk.py
+    count: "99.8% kept"
+  - id: a3
+    kind: gate
+    level: L3
+    group: "Python-side problem screen (v4 batch)"
+    label: "A3: problem judge, two votes (T0, T0.7); reference, tests and statement OK in both"
+    tool: xl_srcjudge.py
+    script: scripts/xl_srcjudge.py
+    count: "69.7% kept"
+  - id: a4
+    kind: gate
+    level: L3
+    group: "Python-side problem screen (v4 batch)"
+    label: "A4: differential test; independent solution agrees on original tests + 20 fuzzed inputs"
+    tool: xl_diff.py
+    script: scripts/xl_diff.py
+    count: "81.9% kept"
+
+  # ---- per-language generation
+  - id: translate
+    kind: step
+    level: L1
+    group: "per-language generation"
+    label: "B: MultiPL-E translators make target signature + tests (7 languages)"
+    tool: xl_translate.py
+    script: [scripts/xl_translate.py, scripts/xl_requests.py]
+    count: "634,287 requests"
+    note: "translator repo commit 5d60ac01, used as a tool only; translated assertion count must equal the Python case count"
+  - id: gen
+    kind: step
+    level: L5
+    group: "per-language generation"
+    label: "C: Flash-Next writes the function body (no-think, T0.4)"
+    tool: gen_client_rw.py
+    script: [scripts/gen_client_rw.py, scripts/xl_prod_gen_v3.sbatch]
+    note: "job 65576597, 16 nodes; the same job ran A5, A3 and A4 before translation"
+  - id: exec
+    kind: gate
+    level: L2
+    group: "per-language generation"
+    label: "D: starts with the prompt, no hard-coded outputs, comment filter, tests pass in MultiPL-E container"
+    tool: xl_exec.py
+    script: scripts/xl_exec.py
+    count: "~80% kept"
+    note: "506,008 exec-passed rows from 634,287 requests; PHP tests are throw-style, C# is compiled with -d:DEBUG"
+
+  # ---- row gate, problem vote, render
+  - id: prep
+    kind: step
+    level: L2
+    group: "row gate and render"
+    label: "statement as rendered (stdin, Python None/exceptions, type checks, chat wording dropped) + exact code dedup"
+    tool: xl_render.target_problem
+    script: scripts/xl_render.py
+    note: "gate make (v4): 51,532 rows outside the problem keep list, 47,829 statement drops, 59,384 exact duplicate code rows"
+  - id: g
+    kind: gate
+    level: L3
+    group: "row gate and render"
+    label: "G: per-row judge, two votes (T0, T0.7); real = idiomatic = match = clean = 1"
+    tool: xl_gate.py
+    script: [scripts/xl_gate.py, scripts/xl_judge.py, scripts/xl_gate.sbatch]
+    count: "95.8% kept"
+    note: "job 65703336; 228 missing second votes counted as fail"
+  - id: a7
+    kind: gate
+    level: L3
+    group: "row gate and render"
+    label: "A7: MiniMax cross-family problem vote (T0); unparsed or length-capped = drop"
+    tool: xl_mmjudge.py
+    script: [scripts/xl_mmjudge.py, scripts/xl_mm.sbatch]
+    count: "95.8% kept (72,131 of 75,289 problems)"
+    note: "job 65703357; final problem keep = A7 keep ∩ gate problem list; rows rendered = gate-pass rows of those problems"
+  - id: render
+    kind: step
+    level: L1
+    group: "row gate and render"
+    label: "F: render own templates with --no-tests (function file 80%, Markdown 20%)"
+    tool: xl_render.py
+    script: [scripts/xl_render.py, scripts/xl_finalize_v3.sbatch]
+    note: "original statement in a native comment style, Problem/Solution class name. Jobs 65790108 (kcfb), 65790109 (ocfb)."
+  - id: e0c
+    kind: gate
+    level: L2
+    group: "row gate and render"
+    label: "E0c held-out exclusion (receipt per group)"
+    count: "100% kept (0 rows dropped)"
+    note: "claude_e0c_excl.sbatch MODE=generic, called from xl_finalize_v3.sbatch; owned by the E0c held-out line"
+
+  # ---- outputs and mixture
+  - id: kcfb
+    kind: output
+    label: "code_xlate_kcfb"
+    count: "10,049 docs, 16.7M chars (32 files)"
+    note: "1,739 KodCodeF problems; W/claude_data_breakthrough_20261128/xlate_render/render_kcf_v2"
+  - id: ocfb
+    kind: output
+    label: "code_xlate_ocfb"
+    count: "297,758 docs, 369.4M chars (60 files)"
+    note: "61,878 OCI problems; W/claude_data_breakthrough_20261128/xlate_render/render_ocf_v2"
+  - id: mix
+    kind: mixture
+    ref: code.mix.lanacoder
+    label: "LANA-Coder stage 2 v11 (from step 304500)"
+    note: "recipe weights code_xlate_kcfb=0.030393, code_xlate_ocfb=0.670611; mix rehearsal 0.028% / 0.82% of tokens"
+
+  # ---- renders that are not used (drawn as dropped steps so the header lists only live outputs)
+  - id: old
+    kind: step
+    level: L5
+    group: "not used: earlier batches and superseded renders"
+    dropped: true
+    label: "v1/v2 KodCode and v3 OCI batches, same steps"
+    count: "90,147 + 56,346 problems"
+    note: "v1/v2 (jobs 65562311, 65563420) applied A4 and A5 only at render time; v3 (job 65570220) ran A5, A3, A4 before translation"
+  - id: old_ungated
+    kind: step
+    level: L1
+    group: "not used: earlier batches and superseded renders"
+    dropped: true
+    label: "render_v1/v2 (code_xlate_kodcode): no row gate, superseded 11-30"
+    count: "232,298 docs, 328M chars"
+  - id: old_gated
+    kind: step
+    level: L1
+    group: "not used: earlier batches and superseded renders"
+    dropped: true
+    label: "render_kc_v2 + render_oci_v2 (code_xlate_kc, code_xlate_oci): gated, test template kept, not admitted"
+    count: "202,814 docs, 267M chars"
+    note: "render_kc_v2 (28,454 problems, 144,911 docs) + render_oci_v2 (10,871 problems, 57,903 docs); no --no-tests re-render yet"
+  - id: t2
+    kind: step
+    level: L1
+    group: "not used: earlier batches and superseded renders"
+    dropped: true
+    label: "render_kcf_v1 / render_ocf_v1: T2 template with executable tests, superseded 12-01"
+    count: "307,807 docs"
+edges:
+  - [kodcode, extract]
+  - [oci, extract]
+  - [extract, a2, "712,615"]
+  - [a2, a1, "OCI 689,211"]
+  - [a1, a0, "OCI 619,073"]
+  - [a0, a6, "522,125"]
+  - [a6, a5, "164,501"]
+  - [a5, a3, "164,217"]
+  - [a3, a4, "114,429"]
+  - [a4, translate, "93,693 problems"]
+  - [translate, gen, "634,287 requests"]
+  - [gen, exec]
+  - [exec, prep, "506,008 rows"]
+  - [prep, g, "347,263 rows"]
+  - [g, a7, "332,783 rows"]
+  - [a7, render, "72,131 problems"]
+  - [render, e0c]
+  - [e0c, kcfb, "1,739 problems"]
+  - [e0c, ocfb, "61,878 problems"]
+  - [kcfb, mix]
+  - [ocfb, mix]
+  - [render, t2, "before --no-tests"]
+  - [kodcode, old]
+  - [oci, old]
+  - [old, old_ungated]
+  - [old, old_gated]

@@ -1,0 +1,47 @@
+id: code.synth.notebook_ds
+title: Data-science notebooks to scripts
+domain: code
+stage: synth
+owner: claude-623cf627
+status: frozen
+updated: 2026-12-06
+summary: >-
+  Select explained, library-heavy Python notebooks (already converted to scripts) from the frozen Stack v3 notebook
+  group with pre-registered rules, decontaminate them against 13 code benchmarks plus DS-1000, and ship them as
+  code_notebook_ds for DS-1000 / BigCodeBench-style library use.
+targets: [DS-1000, BigCodeBench]
+teacher: none (rule-based selection; no model)
+nodes:
+  - {id: src, kind: pipeline, ref: code.pretrain.code_groups_8k,
+     label: "code_notebook: Stack v3 notebooks as scripts, outputs stripped (frozen, not in a manifest)",
+     count: "20.57M notebooks, ~44.7B tokens", note: "CM/data_mix20261031_code8k/code_notebook, 260 parquet files"}
+  - {id: feat, kind: step, level: L1, label: "per-notebook features: imports, code / comment / magic lines, longest line",
+     tool: nb_features.py, script: scripts/nb_features.py}
+  - {id: base, kind: gate, level: L2,
+     label: "Python (not R/Julia); imports a DS-1000 library; 1.5k-50k chars; >=20 code lines; no line >1k chars; comment share 5-60%",
+     count: "55% kept", note: "DS-1000 libraries = numpy pandas scipy sklearn matplotlib torch tensorflow (nb_features.keep)"}
+  - {id: tier, kind: gate, level: L2,
+     label: "strict tier: <=20k chars; comment share >=20%; >=3 DS-1000 libraries or any of sklearn/scipy/torch/tensorflow",
+     count: "35% kept (19% of input)", tool: nb_build.py, script: scripts/nb_build.py,
+     note: "pre-registered 11-28 from a sample of 12 row groups (nb_sample_stats.py, nb_tier_stats.py)"}
+  - {id: decon, kind: gate, level: L2, label: "13-gram + short-field containment vs 13 code benchmarks + DS-1000",
+     count: "65% kept", tool: lc_common.py, script: scripts/lc_common.py,
+     note: "1,395,153 rows dropped; row hits BCB 1,258,461, DS-1000 377,702, all others < 1,200"}
+  - {id: write, kind: step, level: L1, label: "seeded shuffle per file, zstd shards, sha256, token estimate",
+     tool: nb_build.py finalize, script: scripts/nb_build.sbatch}
+  - {id: e0cset, kind: pipeline, ref: code.eval.e0c_heldout, label: "E0c held-out repos, keys, bands, ids"}
+  - {id: e0c, kind: gate, level: L2, label: "E0c exclusion: repo, exact key, MinHash band, held-out id", count: "0 dropped",
+     tool: claude_e0c_exclude.py, script: [scripts/claude_e0c_exclude.py, scripts/claude_e0c_excl.sbatch]}
+  - {id: out, kind: output, label: code_notebook_ds, count: "2.54M notebooks, ~5.76B tokens"}
+  - {id: mix, kind: mixture, ref: code.mix.lanacoder, label: "LANA-Coder stage 2 v8+",
+     note: "target 4.0 in v8, unchanged in v9-v11; first persisted training under v10 from step 303500"}
+edges:
+  - [src, feat, "20,566,467"]
+  - [feat, base]
+  - [base, tier, "11,290,563"]
+  - [tier, decon, "3,936,825"]
+  - [decon, write, "2,541,672"]
+  - [write, e0c]
+  - [e0cset, e0c]
+  - [e0c, out]
+  - [out, mix]
