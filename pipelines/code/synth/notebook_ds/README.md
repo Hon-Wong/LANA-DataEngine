@@ -60,7 +60,7 @@ Status counts as pass only when per-row records ([lana-verify-v1](../../../../do
 
 | Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
 |---|---|---|---|---|---|---|
-| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | not audited | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
+| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | coverage none; tests none; program none; logs none; negative_control none; storage work | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
 
 <!-- END GENERATED -->
 

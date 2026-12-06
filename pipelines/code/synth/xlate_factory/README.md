@@ -100,8 +100,8 @@ Status counts as pass only when per-row records ([lana-verify-v1](../../../../do
 
 | Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
 |---|---|---|---|---|---|---|
-| code_xlate_kcfb | ⚠️ partial | all | translated tests pass in the MultiPL-E container; source problem passed A4 differential test (independent solution agrees on original tests + 20 fuzzed inputs) | MultiPL-E PHP tests throw on mismatch (no assert()), so zend.assertions=-1 does not hide failures | not audited | records: per-row records not audited |
-| code_xlate_ocfb | ⚠️ partial | all | same as code_xlate_kcfb | same as code_xlate_kcfb | not audited | records: per-row records not audited |
+| code_xlate_kcfb | ⚠️ partial | all | translated tests pass in the MultiPL-E container; source problem passed A4 differential test (independent solution agrees on original tests + 20 fuzzed inputs) | MultiPL-E PHP tests throw on mismatch (no assert()), so zend.assertions=-1 does not hide failures | coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | records: logs=truncated, program=reconstructible |
+| code_xlate_ocfb | ⚠️ partial | all | same as code_xlate_kcfb | same as code_xlate_kcfb | coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | records: logs=truncated, program=reconstructible |
 
 <!-- END GENERATED -->
 

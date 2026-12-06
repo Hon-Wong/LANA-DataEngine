@@ -46,4 +46,4 @@ edges:
   - [e0c, out]
   - [out, mix]
 verification:   # top-level rule (POLICIES.md), audited 2026-12-06
-  - {output: out, status: fail, executed: none, cases: "none: selection by imports and line statistics only", negative_control: "none", gap: "notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop"}
+  - {output: out, status: fail, executed: none, cases: "none: selection by imports and line statistics only", negative_control: "none", gap: "notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop", records: {schema: "none: selection statistics only", coverage: none, program: none, tests: none, logs: none, negative_control: none, storage: work}}

@@ -86,9 +86,9 @@ Status counts as pass only when per-row records ([lana-verify-v1](../../../../do
 
 | Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
 |---|---|---|---|---|---|---|
-| code_syn_s1 | ⚠️ partial | all | unittest passes twice and >= 1 of up to 4 semantic AST mutants fails | mutant must fail (per row) | not audited | records: per-row records not audited |
-| code_syn_s2 | ⚠️ partial | all | result equals an independent expected value on 3 cases, twice | mutant of the solution must fail (per row) | not audited | records: per-row records not audited |
-| code_syn_s3b | ⚠️ partial | all | compiles, tests pass twice in 8 languages | a still-compiling mutant must fail (per row) | not audited | S3 executor ran PHP with zend.assertions=-1; 12-06 audit: 0 kept PHP/C# rows rely on assert(); records: per-row records not audited |
+| code_syn_s1 | ⚠️ partial | all | unittest passes twice and >= 1 of up to 4 semantic AST mutants fails | mutant must fail (per row) | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_codesyn_20261123/prod/exec_20261127/s1` | records: logs=truncated, program=reconstructible, negative_control=result-only |
+| code_syn_s2 | ⚠️ partial | all | result equals an independent expected value on 3 cases, twice | mutant of the solution must fail (per row) | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_codesyn_20261123/prod/exec_20261127/s2` | records: logs=truncated, program=reconstructible, negative_control=result-only |
+| code_syn_s3b | ⚠️ partial | all | compiles, tests pass twice in 8 languages | a still-compiling mutant must fail (per row) | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_codesyn_20261123/prod/exec_20261127/s3` | S3 executor ran PHP with zend.assertions=-1; 12-06 audit: 0 kept PHP/C# rows rely on assert(); records: logs=truncated, program=reconstructible, negative_control=result-only |
 
 <!-- END GENERATED -->
 
