@@ -73,7 +73,7 @@ flowchart LR
     n_code_pretrain_code_groups_8k["8B code pretraining groups (raw code, Stack v3 train, rebuilds)"]:::ext
     n_code_pretrain_public_reasoning_sets["Public code reasoning sets intake (dolmino, CodeI/O, CWM, UD-Stack-v3-L2)"]:::ext
     n_code_eval_e0c_heldout["E0c code held-out set and exclusion tool"]:::ext
-    n_all_serve_teacher_judge_fleet["Teacher / judge serving (Flash-Next, MiniMax, Qwen3.8-27B, DSV41)"]:::ext
+    n_all_serve_teacher_judge_fleet["Teacher / judge serving (Flash-Next, MiniMax, DSV41; Qwen3.8-27B retired 12-06)"]:::ext
     n_mix_code_mix_lanacoder>"<b>LANA-Coder anneal mixture (stage 1 8K, stage 2 32K)</b>"]:::mixture
     n_mix_code_mix_lanacode_micro_a1>"<b>LANA-code A1 micro-anneal (route validation, 2,500 steps)</b>"]:::mixture
     n_mix_all_mix_r6_pretrain>"<b>8B r5/r6 main pretraining mixture (v45 to cut8k)</b>"]:::mixture
@@ -93,7 +93,7 @@ Verified = the top-level rule in [POLICIES.md](../POLICIES.md): every code answe
 | all | mix | 4B pretraining / anneal manifests (v3, v4, v45) | claude-623cf627 | ⚫ retired | ❔ unaudited | - | - |
 | all | mix | 8B r5/r6 main pretraining mixture (v45 to cut8k) | claude-623cf627 | 🔵 frozen | ❔ unaudited | 11.2T dedup tokens in training (11-02) | - |
 | all | post | B1024 long-text prompt pools | b1024-session | 🟤 dormant | ❔ unaudited | pool v2 19,162 prompts (11-06) | - |
-| all | serve | Teacher / judge serving (Flash-Next, MiniMax, Qwen3.8-27B, DSV41) | claude-623cf627 | 🟢 active | ➖ n/a | Flash-Next ~2.2-2.7k tok/s per instance; DSV41 ~2.7k tok/s per 4-node server on judge prompts (12-06) | - |
+| all | serve | Teacher / judge serving (Flash-Next, MiniMax, DSV41; Qwen3.8-27B retired 12-06) | claude-623cf627 | 🟢 active | ➖ n/a | Flash-Next ~2.2-2.7k tok/s per instance; DSV41 ~2.7k tok/s per 4-node server on judge prompts (12-06) | - |
 | all | tools | CoT provenance census | claude-623cf627 | 🔵 frozen | ➖ n/a | - | - |
 | all | tools | Data accounting and step-to-document trace | claude-623cf627 | 🔵 frozen | ➖ n/a | - | - |
 | all | tools | Data catalog generator | claude-623cf627 | 🟤 dormant | ➖ n/a | 120 groups, last built 11-02 | - |
