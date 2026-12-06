@@ -7,14 +7,41 @@ status: frozen
 updated: 2026-12-06
 summary: Download the default-branch HEAD tarball of discovered repositories from codeload, keep text code files by fixed rules, write one row per file.
 nodes:
-  - {id: disc, kind: input, label: "discovery lists: GitHub search by stars (t1000..t10), registry low-star (c*), zero-star active (z100*)", count: ~4.4M repos}
-  - {id: fetch, kind: step, level: L0, label: codeload HEAD tarball, tool: ghf_fetch.py, script: scripts/ghf_fetch.py}
-  - {id: rules, kind: gate, level: L2, label: "keep: not vendored/lock/minified/generated, not binary, UTF-8, no NUL, 0 < size <= 100 kB"}
-  - {id: big, kind: step, level: L0, label: second pass for repos over 300 MB tarball / 400 MB text (2 GB cap), tool: ghf_fetch.py --big-pass}
-  - {id: out, kind: output, label: snapshot file tables, count: 1.45B files / 4.07M repos / 1.45 TB}
+- id: disc
+  kind: input
+  label: discovery lists (t*, c*, z100*)
+  count: ~4.4M repos
+  note: GitHub search by stars (t1000..t10), registry low-star tiers (c*), zero-star active (z100*)
+- id: fetch
+  kind: step
+  level: L0
+  label: codeload HEAD tarball
+  tool: ghf_fetch.py
+  script: scripts/ghf_fetch.py
+- id: rules
+  kind: gate
+  level: L2
+  label: text-file rules
+  note: keep files not vendored / lock / minified / generated, not binary, UTF-8, no NUL, 0 < size <= 100 kB
+- id: big
+  kind: step
+  level: L0
+  label: big-repo second pass
+  tool: ghf_fetch.py --big-pass
+  note: repositories over 300 MB tarball or 400 MB kept text, fetched again with a 2 GB cap
+- id: out
+  kind: output
+  label: snapshot file tables
+  count: 1.45B files / 4.07M repos / 1.45 TB
 edges:
-  - [disc, fetch]
-  - [fetch, rules]
-  - [fetch, big, over cap]
-  - [big, rules]
-  - [rules, out]
+- - disc
+  - fetch
+- - fetch
+  - rules
+- - fetch
+  - big
+  - over cap
+- - big
+  - rules
+- - rules
+  - out

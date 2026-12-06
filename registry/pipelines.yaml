@@ -6,16 +6,26 @@
 # domain "all" = cross-domain (mixtures, serving, tooling).
 
 # --- code / acquire (owner: code-data session) ---
-- {id: code.acquire.github_history, title: "GitHub commit/PR history crawl (ghhist)", domain: code, stage: acquire, owner: claude-f92a5d38, status: active, scale: "31.7M clones, bare 12.6 TB (12-02)", roots: [SC/claude_ghhist_20261115]}
-- {id: code.acquire.github_snapshots, title: "GitHub snapshot fetch (codeload)", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "~4.07M snapshots (12-02)", roots: [SC/claude_codedl_20261031/ghf]}
-- {id: code.acquire.github_registry, title: "GitHub repository registry and lookup index", domain: code, stage: acquire, owner: claude-f92a5d38, status: active, scale: "527M repo names (11-22)", roots: [SC/claude_repo_registry_20261116, SC/claude_repo_lookup_20261122]}
+- {id: code.acquire.github_history, title: "GitHub commit/PR history crawl (ghhist)", domain: code, stage: acquire, owner: claude-f92a5d38, status: active, scale: "52.95M clones, bare 1.20 PB; crawl log 54.4M attempts (12-06)", roots: [SC/claude_ghhist_20261115]}
+- {id: code.acquire.github_snapshots, title: "GitHub snapshot fetch (codeload)", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "4.07M repos, 1.45B files, 1.45 TB (12-06)", roots: [SC/claude_codedl_20261031/ghf]}
+- {id: code.acquire.github_registry, title: "GitHub repository registry and lookup index", domain: code, stage: acquire, owner: claude-f92a5d38, status: active, scale: "527.1M repo names (registry v2 11-16)", roots: [SC/claude_repo_registry_20261116, SC/claude_repo_lookup_20261122]}
 - {id: code.acquire.swh_graph, title: "Software Heritage graph mirror (metadata)", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "49.5 TB (12-02)", roots: [SC/claude_swh_20261115]}
 - {id: code.acquire.hf_code_sets, title: "Hugging Face / ModelScope / Zenodo code sets", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "3.71 TB + 2.49 TB (12-02)", roots: [SC/claude_bulk_20261115, SC/claude_bulk2_20261116, SC/claude_bulk3_20261118]}
 - {id: code.acquire.gharchive, title: "GH Archive + OpenDigger PR/issue threads", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "2.31B events; 557M PR + 200M issue threads (12-02)", roots: [SC/claude_gharchive_20261115]}
 - {id: code.acquire.stackv3_full, title: "Stack v3 full index", domain: code, stage: acquire, owner: claude-f92a5d38, status: frozen, scale: "71.9B file rows / 6.0B blobs (11-27)", roots: [SC/claude_stackv3full_index_20261127]}
 - {id: code.acquire.common_crawl_code, title: "Common Crawl code pages (web_code)", domain: code, stage: acquire, owner: claude-f92a5d38, status: paused, scale: "~25B strict tokens per crawl before dedup (11-28)", roots: [SC/claude_webcode_20261127]}
-- {id: code.publish.hf_lanacode, title: "LANA-Code / LANA-Code-2 Hugging Face publication", domain: code, stage: publish, owner: claude-f92a5d38, status: active, scale: "registry 527M rows, snapshots 1.45B files, commits 2.09B, PR diffs 229M (12-06)", roots: [SC/claude_hf_lanacode_20261206]}
+- {id: code.publish.hf_lanacode, title: "LANA-Code / LANA-Code-2 Hugging Face publication", domain: code, stage: publish, owner: claude-f92a5d38, status: active, scale: "LANA-Code 7 tables + raw s100-2 ~6.6 TB; LANA-Code-2 raw s100-0/1/8/9 ~6.6 TB (org cap) (12-06)", roots: [SC/claude_hf_lanacode_20261206]}
+- {id: code.acquire.download_monitor, title: "Download monitor and dashboard", domain: code, stage: acquire, owner: claude-f92a5d38, status: active, scale: "every 30 min (12-06)", roots: [SC/claude_codedata_viz_20261116]}
 # --- code / pretrain + mix ---
+- {id: code.pretrain.build_threads, title: "PR / issue thread assembly and dedup", domain: code, stage: pretrain, owner: claude-f92a5d38, status: frozen, scale: "757.8M threads: 557.3M PR, 200.5M issue (11-19)", roots: [SC/claude_gharchive_20261115]}
+- {id: code.pretrain.extract_history, title: "Commit and PR diff extraction from bare repositories (phase 2)", domain: code, stage: pretrain, owner: claude-f92a5d38, status: active, scale: "2.09B commits / 229M PRs from 16.9M repos (12-06)", roots: [SC/claude_ghhist_20261115]}
+- {id: code.pretrain.classify_webcode, title: "web_code classifier", domain: code, stage: pretrain, owner: claude-f92a5d38, status: paused, scale: "classifier v2 (11-28)", roots: [SC/claude_webcode_20261127]}
+- {id: code.pretrain.standardize_files, title: "Standardize code files to lana-doc", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
+- {id: code.pretrain.dedup_code, title: "Global exact and near dedup of code", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
+- {id: code.pretrain.decontam_code, title: "Benchmark decontamination of code", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
+- {id: code.pretrain.quality_filter, title: "Code quality filter", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
+- {id: code.pretrain.scrub_secrets, title: "Credential scrubbing", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
+- {id: code.pretrain.count_tokens, title: "Token counting per category", domain: code, stage: pretrain, owner: claude-f92a5d38, status: planned}
 - {id: code.pretrain.code_groups_8k, title: "8B code pretraining groups (raw code, Stack v3 train, rebuilds)", domain: code, stage: pretrain, owner: claude-623cf627, status: frozen, scale: "16 groups 2.51T tokens in training, 24 frozen 2.60T (11-02)", roots: [CM/code8k_build, CM/rawcode8k, CM/code_xdedup]}
 - {id: code.pretrain.code_chat_pool, title: "Chat-format code pool (cc_*)", domain: code, stage: pretrain, owner: claude-623cf627, status: frozen, scale: "<=8K ~75B, >8K ~102B tokens (11-19)", roots: [SC/claude_codechat_20261118]}
 - {id: code.pretrain.code_instruct_pool, title: "Code instruction pool (code_sft_* chat + doc twins)", domain: code, stage: pretrain, owner: claude-623cf627, status: frozen, scale: "3.41B chat + 3.97B doc tokens (11-15)", roots: [CM/data_mix_code_anneal_20261114]}

@@ -8,7 +8,32 @@ Every data pipeline of the LANA project is registered in `registry/pipelines.yam
 
 ```mermaid
 flowchart LR
-    subgraph d0["code / synth"]
+    subgraph d0["code / acquire"]
+        n_code_acquire_common_crawl_code["<b>Common Crawl code pages (web_code)</b><br/>🟡 paused"]
+        n_code_acquire_download_monitor["<b>Download monitor and dashboard</b><br/>🟢 active"]
+        n_code_acquire_gharchive["<b>GH Archive + OpenDigger PR/issue threads</b><br/>🔵 frozen"]
+        n_code_acquire_github_history["<b>GitHub commit/PR history crawl (ghhist)</b><br/>🟢 active"]
+        n_code_acquire_github_registry["<b>GitHub repository registry and lookup index</b><br/>🟢 active"]
+        n_code_acquire_github_snapshots["<b>GitHub snapshot fetch (codeload)</b><br/>🔵 frozen"]
+        n_code_acquire_hf_code_sets["<b>Hugging Face / ModelScope / Zenodo code sets</b><br/>🔵 frozen"]
+        n_code_acquire_stackv3_full["<b>Stack v3 full index</b><br/>🔵 frozen"]
+        n_code_acquire_swh_graph["<b>Software Heritage graph mirror (metadata)</b><br/>🔵 frozen"]
+    end
+    subgraph d1["code / pretrain"]
+        n_code_pretrain_build_threads["<b>PR / issue thread assembly and dedup</b><br/>🔵 frozen"]
+        n_code_pretrain_classify_webcode["<b>web_code classifier</b><br/>🟡 paused"]
+        n_code_pretrain_count_tokens["<b>Token counting per category</b><br/>⚪ planned"]
+        n_code_pretrain_decontam_code["<b>Benchmark decontamination of code</b><br/>⚪ planned"]
+        n_code_pretrain_dedup_code["<b>Global exact and near dedup of code</b><br/>⚪ planned"]
+        n_code_pretrain_extract_history["<b>Commit and PR diff extraction from bare repositories (phase 2)</b><br/>🟢 active"]
+        n_code_pretrain_quality_filter["<b>Code quality filter</b><br/>⚪ planned"]
+        n_code_pretrain_scrub_secrets["<b>Credential scrubbing</b><br/>⚪ planned"]
+        n_code_pretrain_standardize_files["<b>Standardize code files to lana-doc</b><br/>⚪ planned"]
+    end
+    subgraph d2["code / publish"]
+        n_code_publish_hf_lanacode["<b>LANA-Code / LANA-Code-2 Hugging Face publication</b><br/>🟢 active"]
+    end
+    subgraph d3["code / synth"]
         n_code_synth_codesyn_exercises["<b>Teacher-synthesized verified exercises (S1/S2/S3)</b><br/>🔵 frozen"]
         n_code_synth_exec_reasoning["<b>Execution-reasoning data (output/input prediction, traces)</b><br/>🔵 frozen"]
         n_code_synth_format_data["<b>Answer-format data (language, few-shot, stdin)</b><br/>🔵 frozen"]
@@ -17,6 +42,15 @@ flowchart LR
         n_code_synth_rewrite_multilang["<b>Multilingual signature-preserving rewrite</b><br/>🟢 active"]
         n_code_synth_xlate_factory["<b>Multilingual translation factory</b><br/>🟢 active"]
     end
+    n_code_pretrain_classify_webcode --> n_code_acquire_common_crawl_code
+    n_code_acquire_github_registry --> n_code_acquire_github_history
+    n_code_acquire_gharchive --> n_code_pretrain_build_threads
+    n_code_acquire_github_history --> n_code_pretrain_extract_history
+    n_code_acquire_github_registry --> n_code_publish_hf_lanacode
+    n_code_pretrain_build_threads --> n_code_publish_hf_lanacode
+    n_code_acquire_github_history --> n_code_publish_hf_lanacode
+    n_code_acquire_github_snapshots --> n_code_publish_hf_lanacode
+    n_code_pretrain_extract_history --> n_code_publish_hf_lanacode
     n_code_pretrain_code_groups_8k --> n_code_synth_codesyn_exercises
     n_code_synth_l3_exec_verify --> n_code_synth_codesyn_exercises
     n_code_synth_codesyn_exercises --> n_mix_code_mix_lanacoder
@@ -61,23 +95,33 @@ flowchart LR
 | all | tools | CoT provenance census | claude-623cf627 | 🔵 frozen | - | - |
 | all | tools | Data accounting and step-to-document trace | claude-623cf627 | 🔵 frozen | - | - |
 | all | tools | Data catalog generator | claude-623cf627 | 🟤 dormant | 120 groups, last built 11-02 | - |
-| code | acquire | Common Crawl code pages (web_code) | claude-f92a5d38 | 🟡 paused | ~25B strict tokens per crawl before dedup (11-28) | - |
-| code | acquire | GH Archive + OpenDigger PR/issue threads | claude-f92a5d38 | 🔵 frozen | 2.31B events; 557M PR + 200M issue threads (12-02) | - |
-| code | acquire | GitHub commit/PR history crawl (ghhist) | claude-f92a5d38 | 🟢 active | 31.7M clones, bare 12.6 TB (12-02) | - |
-| code | acquire | GitHub repository registry and lookup index | claude-f92a5d38 | 🟢 active | 527M repo names (11-22) | - |
-| code | acquire | GitHub snapshot fetch (codeload) | claude-f92a5d38 | 🔵 frozen | ~4.07M snapshots (12-02) | - |
-| code | acquire | Hugging Face / ModelScope / Zenodo code sets | claude-f92a5d38 | 🔵 frozen | 3.71 TB + 2.49 TB (12-02) | - |
-| code | acquire | Stack v3 full index | claude-f92a5d38 | 🔵 frozen | 71.9B file rows / 6.0B blobs (11-27) | - |
-| code | acquire | Software Heritage graph mirror (metadata) | claude-f92a5d38 | 🔵 frozen | 49.5 TB (12-02) | - |
+| code | acquire | Common Crawl code pages (web_code) | claude-f92a5d38 | 🟡 paused | ~25B strict tokens per crawl before dedup (11-28) | [diagram](../pipelines/code/acquire/common_crawl_code/README.md) |
+| code | acquire | Download monitor and dashboard | claude-f92a5d38 | 🟢 active | every 30 min (12-06) | [diagram](../pipelines/code/acquire/download_monitor/README.md) |
+| code | acquire | GH Archive + OpenDigger PR/issue threads | claude-f92a5d38 | 🔵 frozen | 2.31B events; 557M PR + 200M issue threads (12-02) | [diagram](../pipelines/code/acquire/gharchive/README.md) |
+| code | acquire | GitHub commit/PR history crawl (ghhist) | claude-f92a5d38 | 🟢 active | 52.95M clones, bare 1.20 PB; crawl log 54.4M attempts (12-06) | [diagram](../pipelines/code/acquire/github_history/README.md) |
+| code | acquire | GitHub repository registry and lookup index | claude-f92a5d38 | 🟢 active | 527.1M repo names (registry v2 11-16) | [diagram](../pipelines/code/acquire/github_registry/README.md) |
+| code | acquire | GitHub snapshot fetch (codeload) | claude-f92a5d38 | 🔵 frozen | 4.07M repos, 1.45B files, 1.45 TB (12-06) | [diagram](../pipelines/code/acquire/github_snapshots/README.md) |
+| code | acquire | Hugging Face / ModelScope / Zenodo code sets | claude-f92a5d38 | 🔵 frozen | 3.71 TB + 2.49 TB (12-02) | [diagram](../pipelines/code/acquire/hf_code_sets/README.md) |
+| code | acquire | Stack v3 full index | claude-f92a5d38 | 🔵 frozen | 71.9B file rows / 6.0B blobs (11-27) | [diagram](../pipelines/code/acquire/stackv3_full/README.md) |
+| code | acquire | Software Heritage graph mirror (metadata) | claude-f92a5d38 | 🔵 frozen | 49.5 TB (12-02) | [diagram](../pipelines/code/acquire/swh_graph/README.md) |
 | code | eval | Code benchmark inputs and harnesses (E0a, codebench) | claude-623cf627 | 🟢 active | EvalPlus, MBPP 3-shot, CRUX-O, MultiPL-E, HumanEval-X, BCB, LBPP, LCB v6, DS-1000 | - |
 | code | eval | E0c code held-out set and exclusion tool | claude-623cf627 | 🔵 frozen | 5,514 held-out + 21,687 reserved repos (11-15) | - |
 | code | mix | LANA-code A1 micro-anneal (route validation, 2,500 steps) | claude-623cf627 | 🔵 frozen | 11-15 | - |
 | code | mix | LANA-Coder anneal mixture (stage 1 8K, stage 2 32K) | claude-623cf627 | 🟡 paused | ~180B tokens planned, ~70% code; mixes v1-v11 (12-02) | - |
+| code | pretrain | PR / issue thread assembly and dedup | claude-f92a5d38 | 🔵 frozen | 757.8M threads: 557.3M PR, 200.5M issue (11-19) | [diagram](../pipelines/code/pretrain/build_threads/README.md) |
+| code | pretrain | web_code classifier | claude-f92a5d38 | 🟡 paused | classifier v2 (11-28) | [diagram](../pipelines/code/pretrain/classify_webcode/README.md) |
 | code | pretrain | Chat-format code pool (cc_*) | claude-623cf627 | 🔵 frozen | <=8K ~75B, >8K ~102B tokens (11-19) | - |
 | code | pretrain | 8B code pretraining groups (raw code, Stack v3 train, rebuilds) | claude-623cf627 | 🔵 frozen | 16 groups 2.51T tokens in training, 24 frozen 2.60T (11-02) | - |
 | code | pretrain | Code instruction pool (code_sft_* chat + doc twins) | claude-623cf627 | 🔵 frozen | 3.41B chat + 3.97B doc tokens (11-15) | - |
+| code | pretrain | Token counting per category | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/count_tokens/README.md) |
+| code | pretrain | Benchmark decontamination of code | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/decontam_code/README.md) |
+| code | pretrain | Global exact and near dedup of code | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/dedup_code/README.md) |
+| code | pretrain | Commit and PR diff extraction from bare repositories (phase 2) | claude-f92a5d38 | 🟢 active | 2.09B commits / 229M PRs from 16.9M repos (12-06) | [diagram](../pipelines/code/pretrain/extract_history/README.md) |
 | code | pretrain | Public code reasoning sets intake (dolmino, CodeI/O, CWM, UD-Stack-v3-L2) | claude-623cf627 | 🔵 frozen | 5,466 files sha256-verified (11-28) | - |
-| code | publish | LANA-Code / LANA-Code-2 Hugging Face publication | claude-f92a5d38 | 🟢 active | registry 527M rows, snapshots 1.45B files, commits 2.09B, PR diffs 229M (12-06) | - |
+| code | pretrain | Code quality filter | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/quality_filter/README.md) |
+| code | pretrain | Credential scrubbing | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/scrub_secrets/README.md) |
+| code | pretrain | Standardize code files to lana-doc | claude-f92a5d38 | ⚪ planned | - | [diagram](../pipelines/code/pretrain/standardize_files/README.md) |
+| code | publish | LANA-Code / LANA-Code-2 Hugging Face publication | claude-f92a5d38 | 🟢 active | LANA-Code 7 tables + raw s100-2 ~6.6 TB; LANA-Code-2 raw s100-0/1/8/9 ~6.6 TB (org cap) (12-06) | [diagram](../pipelines/code/publish/hf_lanacode/README.md) |
 | code | synth | Teacher-synthesized verified exercises (S1/S2/S3) | claude-623cf627 | 🔵 frozen | code_syn_s1/s2/s3b 33,119/42,699/35,907 docs, ~134M tokens (12-01) | [diagram](../pipelines/code/synth/codesyn_exercises/README.md) |
 | code | synth | Example | claude-623cf627 | 🔵 frozen | - | - |
 | code | synth | Execution-reasoning data (output/input prediction, traces) | claude-623cf627 | 🔵 frozen | v2 11.56B tokens / 19.89M docs; code_sft_codeio 7.57B; v1 1.10B (11-29) | [diagram](../pipelines/code/synth/exec_reasoning/README.md) |

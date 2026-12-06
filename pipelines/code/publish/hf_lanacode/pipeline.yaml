@@ -5,30 +5,103 @@ stage: publish
 owner: claude-f92a5d38
 status: active
 updated: 2026-12-06
-summary: Publish our own crawled code data as public, manually gated, viewer-previewable datasets with per-row provenance (source_ref, capture time, content pins), credential flags and E0c held-out flags; raw git archives by star band until the free-organisation storage cap.
+summary: Publish our own crawled code data as public, manually gated, viewer-previewable datasets with per-row provenance (source_ref, capture time, content pins),
+  credential flags and E0c held-out flags; raw git archives by star band until the free-organisation storage cap.
 nodes:
-  - {id: reg, kind: pipeline, label: repository registry, ref: code.acquire.github_registry}
-  - {id: thr, kind: pipeline, label: PR / issue threads, ref: code.pretrain.build_threads}
-  - {id: crawl, kind: pipeline, label: git crawl log + bare archives, ref: code.acquire.github_history}
-  - {id: snap, kind: pipeline, label: snapshot file tables, ref: code.acquire.github_snapshots}
-  - {id: p2, kind: pipeline, label: commits / PR diffs, ref: code.pretrain.extract_history}
-  - {id: exp, kind: step, level: L1, label: "export: ~32 MB row groups, source_ref, collected_at, blob_sha1_git / sha256", tool: export_*.py, script: [scripts/export_registry.py, scripts/export_threads.py, scripts/export_snapshots.py, scripts/export_phase2.py, scripts/crawl_log.py]}
-  - {id: pack, kind: step, level: L1, label: "raw archives: star band s100 / s10, 8 GB tar shards + offset/sha256 index", tool: pack_raw.py, script: scripts/pack_raw.py}
-  - {id: sec, kind: gate, level: L2, label: "credential patterns flagged (secret_hits), rows kept (Han 12-06)", tool: secrets_scan.py, script: scripts/secrets_scan.py}
-  - {id: e0c, kind: gate, level: L2, label: E0c held-out repositories flagged (in_e0c_reserved), nothing removed}
-  - {id: pub, kind: step, level: L0, label: "public + gated=manual set before upload; size check; anonymous-download probe", tool: hf_publish.py / upload_driver.sh / raw_uploader.sbatch, script: [scripts/hf_publish.py, scripts/upload_driver.sh, scripts/raw_uploader.sbatch]}
-  - {id: lc, kind: output, label: "LANA-Code: registry, PR threads, issue threads, crawl log, code snapshots, commits, PR diffs, raw s100-2", count: ~6.6 TB}
-  - {id: lc2, kind: output, label: "LANA-Code-2: raw s100-0/1/8/9 (>= 100 stars)", count: ~6.6 TB, org cap reached}
+- id: reg
+  kind: pipeline
+  label: repository registry
+  ref: code.acquire.github_registry
+- id: thr
+  kind: pipeline
+  label: PR / issue threads
+  ref: code.pretrain.build_threads
+- id: crawl
+  kind: pipeline
+  label: git crawl log + bare archives
+  ref: code.acquire.github_history
+- id: snap
+  kind: pipeline
+  label: snapshot file tables
+  ref: code.acquire.github_snapshots
+- id: p2
+  kind: pipeline
+  label: commits / PR diffs
+  ref: code.pretrain.extract_history
+- id: exp
+  kind: step
+  level: L1
+  label: export with provenance columns
+  tool: export_*.py
+  script:
+  - scripts/export_registry.py
+  - scripts/export_threads.py
+  - scripts/export_snapshots.py
+  - scripts/export_phase2.py
+  - scripts/crawl_log.py
+  note: ~32 MB row groups; source_ref, collected_at / fetched_at, blob_sha1_git / swhid, head, sha256
+- id: pack
+  kind: step
+  level: L1
+  label: pack raw archives by star band
+  tool: pack_raw.py
+  script: scripts/pack_raw.py
+  note: s100 / s10 / s1 bands, 8 GB tar shards with an offset / size / sha256 index
+- id: sec
+  kind: gate
+  level: L2
+  label: credential flags, rows kept
+  tool: secrets_scan.py
+  script: scripts/secrets_scan.py
+  note: secret_hits / secret_types from secrets_scan.py; rows published unchanged (decision of the project lead, 2026-12-06)
+- id: e0c
+  kind: gate
+  level: L2
+  label: E0c held-out flag
+  nothing removed: null
+  note: in_e0c_reserved marks held-out evaluation repositories; nothing removed
+- id: pub
+  kind: step
+  level: L0
+  label: 'publish: public + gated'
+  tool: hf_publish.py
+  script:
+  - scripts/hf_publish.py
+  - scripts/upload_driver.sh
+  - scripts/raw_uploader.sbatch
+  note: 'gated=manual set and verified before any upload; per-file size check; anonymous-download probe tools: hf_publish.py / upload_driver.sh / raw_uploader.sbatch'
+- id: lc
+  kind: output
+  label: LANA-Code (7 tables + raw s100-2)
+  count: ~6.6 TB
+  note: repo registry, PR threads, issue threads, crawl log, code snapshots, commits, PR diffs, raw s100-2
+- id: lc2
+  kind: output
+  label: 'LANA-Code-2: raw s100-0/1/8/9 (>= 100 stars)'
+  count: ~6.6 TB
+  org cap reached: null
 edges:
-  - [reg, exp]
-  - [thr, exp]
-  - [crawl, exp]
-  - [snap, exp]
-  - [p2, exp]
-  - [crawl, pack]
-  - [exp, sec]
-  - [sec, e0c]
-  - [e0c, pub]
-  - [pack, pub]
-  - [pub, lc]
-  - [pub, lc2]
+- - reg
+  - exp
+- - thr
+  - exp
+- - crawl
+  - exp
+- - snap
+  - exp
+- - p2
+  - exp
+- - crawl
+  - pack
+- - exp
+  - sec
+- - sec
+  - e0c
+- - e0c
+  - pub
+- - pack
+  - pub
+- - pub
+  - lc
+- - pub
+  - lc2

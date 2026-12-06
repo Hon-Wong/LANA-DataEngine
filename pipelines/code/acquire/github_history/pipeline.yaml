@@ -5,28 +5,93 @@ stage: acquire
 owner: claude-f92a5d38
 status: active
 updated: 2026-12-06
-summary: Clone the full default-branch history plus every refs/pull/*/head of public GitHub repositories over git smart-HTTP and keep each bare repository unchanged as a tar; lists come from the repository registry, most valuable first.
+summary: Clone the full default-branch history plus every refs/pull/*/head of public GitHub repositories over git smart-HTTP and keep each bare repository unchanged
+  as a tar; lists come from the repository registry, most valuable first.
 nodes:
-  - {id: reg, kind: pipeline, label: repository registry and fetch lists, ref: code.acquire.github_registry}
-  - {id: p1, kind: step, level: L0, label: "phase 1: starred repositories (t1000..t10)", count: 1.13M repos, group: crawl lists, script: scripts/ghhist.py}
-  - {id: s3, kind: step, level: L0, label: "Stack v3 repos by commit count (v2/v3/v4) + copyleft not in Stack v3 (v6a)", count: ~12.4M repos, group: crawl lists}
-  - {id: za, kind: step, level: L0, label: "phase A: zero-star repos active since 2025-08 (v5a)", count: 24.2M listed, group: crawl lists}
-  - {id: b, kind: step, level: L0, label: "B: remaining small Stack v3 repos (v7b)", count: 159M queued, group: crawl lists}
-  - {id: fetch, kind: step, level: L0, label: smart-HTTP clone + refs/pull/*, tool: ghhist.py fdriver (4 login nodes + serial slots), script: scripts/ghhist.py}
-  - {id: chain, kind: step, level: L0, label: list hand-over and gap filling, tool: ghh_cycle.sh / ghh_gapfill.sh / ghh_handover.sh, script: [scripts/ghh_cycle.sh, scripts/ghh_gapfill.sh, scripts/ghh_handover.sh]}
-  - {id: ok, kind: gate, level: L0, label: "clone ok (404 / DMCA / over size cap logged, not kept)", count: 52.95M of 54.4M}
-  - {id: bare, kind: output, label: bare repository archives, count: 52.95M repos / 1.20 PB}
-  - {id: log, kind: output, label: crawl log (every attempt), count: 54.4M attempts}
+- id: reg
+  kind: pipeline
+  label: repository registry and fetch lists
+  ref: code.acquire.github_registry
+- id: p1
+  kind: step
+  level: L0
+  label: 'phase 1: starred repositories (t1000..t10)'
+  count: 1.13M repos
+  group: crawl lists
+  script: scripts/ghhist.py
+- id: s3
+  kind: step
+  level: L0
+  label: Stack v3 by commits + copyleft (v2/v3/v4/v6a)
+  count: ~12.4M repos
+  group: crawl lists
+  note: Stack v3 repositories with >1000 / >100 commits and starred <=100 commits, plus copyleft repositories missing from Stack v3
+- id: za
+  kind: step
+  level: L0
+  label: 'phase A: zero-star active (v5a)'
+  count: 24.2M listed
+  group: crawl lists
+  note: zero-star repositories with pushes since 2025-08
+- id: b
+  kind: step
+  level: L0
+  label: 'B: remaining small Stack v3 repos (v7b)'
+  count: 159M queued
+  group: crawl lists
+- id: fetch
+  kind: step
+  level: L0
+  label: smart-HTTP clone + refs/pull/*
+  tool: ghhist.py fdriver
+  script: scripts/ghhist.py
+  note: 'tools: ghhist.py fdriver (4 login nodes + serial slots)'
+- id: chain
+  kind: step
+  level: L0
+  label: list hand-over and gap filling
+  tool: ghh_cycle.sh
+  script:
+  - scripts/ghh_cycle.sh
+  - scripts/ghh_gapfill.sh
+  - scripts/ghh_handover.sh
+  note: 'tools: ghh_cycle.sh / ghh_gapfill.sh / ghh_handover.sh'
+- id: ok
+  kind: gate
+  level: L0
+  label: clone ok
+  count: 52.95M of 54.4M
+  note: 404, DMCA, disabled and over-size-cap attempts are logged in the crawl log, not kept
+- id: bare
+  kind: output
+  label: bare repository archives
+  count: 52.95M repos / 1.20 PB
+- id: log
+  kind: output
+  label: crawl log (every attempt)
+  count: 54.4M attempts
 edges:
-  - [reg, p1]
-  - [reg, s3]
-  - [reg, za]
-  - [reg, b]
-  - [p1, fetch]
-  - [s3, fetch]
-  - [za, fetch]
-  - [b, fetch]
-  - [chain, fetch]
-  - [fetch, ok]
-  - [ok, bare]
-  - [fetch, log]
+- - reg
+  - p1
+- - reg
+  - s3
+- - reg
+  - za
+- - reg
+  - b
+- - p1
+  - fetch
+- - s3
+  - fetch
+- - za
+  - fetch
+- - b
+  - fetch
+- - chain
+  - fetch
+- - fetch
+  - ok
+- - ok
+  - bare
+- - fetch
+  - log

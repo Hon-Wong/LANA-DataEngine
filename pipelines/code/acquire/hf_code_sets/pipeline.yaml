@@ -5,13 +5,31 @@ stage: acquire
 owner: claude-f92a5d38
 status: frozen
 updated: 2026-12-06
-summary: Byte-exact mirrors of third-party code, commit and PR datasets (Locus, the-stack-v2-pr, CommitChronicle, GitHub-Agentic-PR, AIDev, github-code-2025, gitee-code and others) with their revisions recorded.
+summary: Byte-exact mirrors of third-party code, commit and PR datasets (Locus, the-stack-v2-pr, CommitChronicle, GitHub-Agentic-PR, AIDev, github-code-2025, gitee-code
+  and others) with their revisions recorded.
 nodes:
-  - {id: src, kind: input, label: third-party datasets (HF / ModelScope / Zenodo)}
-  - {id: dl, kind: step, level: L0, label: snapshot download at a pinned revision, tool: plan_extra.py, script: scripts/plan_extra.py}
-  - {id: out1, kind: output, label: commit/PR sets, count: 3.71 TB}
-  - {id: out2, kind: output, label: extra code sets, count: 2.49 TB}
+- id: src
+  kind: input
+  label: third-party datasets
+  note: Hugging Face, ModelScope and Zenodo datasets at pinned revisions
+- id: dl
+  kind: step
+  level: L0
+  label: snapshot download at a pinned revision
+  tool: plan_extra.py
+  script: scripts/plan_extra.py
+- id: out1
+  kind: output
+  label: commit/PR sets
+  count: 3.71 TB
+- id: out2
+  kind: output
+  label: extra code sets
+  count: 2.49 TB
 edges:
-  - [src, dl]
-  - [dl, out1]
-  - [dl, out2]
+- - src
+  - dl
+- - dl
+  - out1
+- - dl
+  - out2

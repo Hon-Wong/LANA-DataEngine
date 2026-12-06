@@ -7,13 +7,35 @@ status: active
 updated: 2026-12-06
 summary: For each cloned repository list every non-merge default-branch commit and every PR head, with messages and code-only unified diffs under size caps.
 nodes:
-  - {id: bare, kind: pipeline, label: bare repository archives, ref: code.acquire.github_history}
-  - {id: proc, kind: step, level: L1, label: git log / diff per repository, tool: ghhist.py worker (ghh_process.sbatch), script: scripts/ghh_process.sbatch}
-  - {id: filt, kind: gate, level: L2, label: "code files only; file diff <= 50 kB, commit diff <= 200 kB (message kept), <= 20k commits / 3k PRs"}
-  - {id: com, kind: output, label: commits, count: 2.09B from 13.77M repos}
-  - {id: prs, kind: output, label: PR diffs, count: 229M from 5.37M repos}
+- id: bare
+  kind: pipeline
+  label: bare repository archives
+  ref: code.acquire.github_history
+- id: proc
+  kind: step
+  level: L1
+  label: git log / diff per repository
+  tool: ghhist.py worker (ghh_process.sbatch)
+  script: scripts/ghh_process.sbatch
+- id: filt
+  kind: gate
+  level: L2
+  label: code files only, size caps
+  note: file diff <= 50 kB, commit diff <= 200 kB (message kept without diff), at most 20k commits and 3k PRs per repository
+- id: com
+  kind: output
+  label: commits
+  count: 2.09B from 13.77M repos
+- id: prs
+  kind: output
+  label: PR diffs
+  count: 229M from 5.37M repos
 edges:
-  - [bare, proc]
-  - [proc, filt]
-  - [filt, com]
-  - [filt, prs]
+- - bare
+  - proc
+- - proc
+  - filt
+- - filt
+  - com
+- - filt
+  - prs

@@ -14,7 +14,7 @@
 | markdown_docs | `code.pretrain.github_markdown_docs` | 仓库内 README/docs（从 code_file 来源按扩展名分出） | 未做 |
 | web_code | `code.pretrain.web_code` | Common Crawl 代码页（HTML 重抽 + v2 分类器） | 试点完成；方案 A/B 待跑 |
 
-计数口径（Han 定）：只算全局近重去重后的 token；E0c 留出集在建 std 时排除；GPL 收。
+计数口径（项目负责人定）：只算全局近重去重后的 token；E0c 留出集在建 std 时排除；GPL 收。
 
 ## 2. 仓库子树
 
@@ -54,7 +54,7 @@ docs/code_data.md        清单 + 运行手册（来源、量、路径、状态�
 | M4 | `dedup_code` + `decontam_code` + `count_tokens`：第一版去重后各类别 token 数 | 12-15 |
 | M5 | web_code 方案 A（全量 CC 按主机名索引筛选）→ 方案 B | 12 月下旬 |
 
-## 4. 要 Han 定的事
+## 4. 要项目负责人定的事
 
 1. **存储**：std/ 去重后约 30–40 TB 文本（zstd 后约 10–12 TB），WORK 放不下，scratch 有 40 天清理。选项：申请 WORK 配额 / 推 HF 私有仓库。
 2. **B 队列（Stack v3 小仓库历史）**：raw pack 全量约 4.5 PB；现只在 phase A 等列表时补位。是否全量跑、phase 2 后是否删 B 的 raw tar。
