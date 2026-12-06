@@ -71,3 +71,6 @@ Phase 2 of github_history: tar -> commit rows (git log -p of the default branch,
 
 The copies here mirror the cluster code; the running copies live in the `code/` dir of each root.
 
+## Verification (POLICIES.md top-level rule)
+
+The outputs are organic repository history (commit and PR diffs as they happened), which the top-level rule marks `n/a`. If PR diffs are ever used as answers to a task (issue → fix pairs), those rows must be executed against verifiable cases before entering a mixture.

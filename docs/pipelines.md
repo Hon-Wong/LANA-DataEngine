@@ -110,19 +110,19 @@ Verified = the top-level rule in [POLICIES.md](../POLICIES.md): every code answe
 | code | eval | E0c code held-out set and exclusion tool | claude-623cf627 | 🔵 frozen | ➖ n/a | 5,514 held-out + 21,687 reserved repos (11-15) | - |
 | code | mix | LANA-code A1 micro-anneal (route validation, 2,500 steps) | claude-623cf627 | 🔵 frozen | ❔ unaudited | 11-15 | - |
 | code | mix | LANA-Coder anneal mixture (stage 1 8K, stage 2 32K) | claude-623cf627 | 🟡 paused | ❔ unaudited | ~180B tokens planned, ~70% code; mixes v1-v11 (12-02) | - |
-| code | pretrain | PR / issue thread assembly and dedup | claude-f92a5d38 | 🔵 frozen | ❔ unaudited | 757.8M threads: 557.3M PR, 200.5M issue (11-19) | [diagram](../pipelines/code/pretrain/build_threads/README.md) |
-| code | pretrain | web_code classifier | claude-f92a5d38 | 🟡 paused | ❔ unaudited | classifier v2 (11-28) | [diagram](../pipelines/code/pretrain/classify_webcode/README.md) |
+| code | pretrain | PR / issue thread assembly and dedup | claude-f92a5d38 | 🔵 frozen | ➖ n/a | 757.8M threads: 557.3M PR, 200.5M issue (11-19) | [diagram](../pipelines/code/pretrain/build_threads/README.md) |
+| code | pretrain | web_code classifier | claude-f92a5d38 | 🟡 paused | ➖ n/a | classifier v2 (11-28) | [diagram](../pipelines/code/pretrain/classify_webcode/README.md) |
 | code | pretrain | Chat-format code pool (cc_*) | claude-623cf627 | 🔵 frozen | ❔ unaudited | <=8K ~75B, >8K ~102B tokens (11-19) | - |
 | code | pretrain | 8B code pretraining groups (raw code, Stack v3 train, rebuilds) | claude-623cf627 | 🔵 frozen | ❔ unaudited | 16 groups 2.51T tokens in training, 24 frozen 2.60T (11-02) | - |
 | code | pretrain | Code instruction pool (code_sft_* chat + doc twins) | claude-623cf627 | 🔵 frozen | ❔ unaudited | 3.41B chat + 3.97B doc tokens (11-15) | - |
-| code | pretrain | Token counting per category | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/count_tokens/README.md) |
-| code | pretrain | Benchmark decontamination of code | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/decontam_code/README.md) |
-| code | pretrain | Global exact and near dedup of code | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/dedup_code/README.md) |
-| code | pretrain | Commit and PR diff extraction from bare repositories (phase 2) | claude-f92a5d38 | 🟢 active | ❔ unaudited | 2.09B commits / 229M PRs from 16.9M repos (12-06) | [diagram](../pipelines/code/pretrain/extract_history/README.md) |
+| code | pretrain | Token counting per category | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/count_tokens/README.md) |
+| code | pretrain | Benchmark decontamination of code | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/decontam_code/README.md) |
+| code | pretrain | Global exact and near dedup of code | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/dedup_code/README.md) |
+| code | pretrain | Commit and PR diff extraction from bare repositories (phase 2) | claude-f92a5d38 | 🟢 active | ➖ n/a | 2.09B commits / 229M PRs from 16.9M repos (12-06) | [diagram](../pipelines/code/pretrain/extract_history/README.md) |
 | code | pretrain | Public code reasoning sets intake (dolmino, CodeI/O, CWM, UD-Stack-v3-L2) | claude-623cf627 | 🔵 frozen | ❔ unaudited | 5,466 files sha256-verified (11-28) | - |
-| code | pretrain | Code quality filter | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/quality_filter/README.md) |
-| code | pretrain | Credential scrubbing | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/scrub_secrets/README.md) |
-| code | pretrain | Standardize code files to lana-doc | claude-f92a5d38 | ⚪ planned | ❔ unaudited | - | [diagram](../pipelines/code/pretrain/standardize_files/README.md) |
+| code | pretrain | Code quality filter | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/quality_filter/README.md) |
+| code | pretrain | Credential scrubbing | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/scrub_secrets/README.md) |
+| code | pretrain | Standardize code files to lana-doc | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/standardize_files/README.md) |
 | code | publish | LANA-Code / LANA-Code-2 Hugging Face publication | claude-f92a5d38 | 🟢 active | ➖ n/a | LANA-Code 7 tables + raw s100-2 ~6.6 TB; LANA-Code-2 raw s100-0/1/8/9 ~6.6 TB (org cap) (12-06) | [diagram](../pipelines/code/publish/hf_lanacode/README.md) |
 | code | synth | Teacher-synthesized verified exercises (S1/S2/S3) | claude-623cf627 | 🔵 frozen | ✅ pass | code_syn_s1/s2/s3b 33,119/42,699/35,907 docs, ~134M tokens (12-01) | [diagram](../pipelines/code/synth/codesyn_exercises/README.md) |
 | code | synth | Execution-reasoning data (output/input prediction, traces) | claude-623cf627 | 🔵 frozen | ❌ fail | v2 11.56B tokens / 19.89M docs; code_sft_codeio 7.57B; v1 1.10B (11-29) | [diagram](../pipelines/code/synth/exec_reasoning/README.md) |
