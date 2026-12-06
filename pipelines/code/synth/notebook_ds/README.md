@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2 |
 | Targets (abilities the data is for) | DS-1000, BigCodeBench |
 | Generator / judge models | none (rule-based selection; no model) |
+| Execution + case verification | ❌ fail (fail 1) |
 | Outputs | code_notebook_ds — 2.54M notebooks, ~5.76B tokens |
 
 ```mermaid
@@ -52,6 +53,12 @@ flowchart LR
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
 
 <!-- END GENERATED -->
 

@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2, L5 |
 | Targets (abilities the data is for) | CRUXEval (CRUX-O, CRUX-I) |
 | Generator / judge models | none (labels come from execution; no model) |
+| Execution + case verification | ❌ fail (pass 8, fail 1) |
 | Outputs | code_exec_out — 666k docs, ~0.30B tokens<br>code_exec_in — 308k docs, ~0.14B tokens<br>code_exec_trace — 648k docs, ~0.52B tokens<br>code_exec_synth — 332k docs, ~0.15B tokens<br>code_exec_out_v2 — 7.25M docs, ~3.52B tokens<br>code_exec_in_v2 — 3.37M docs, ~1.62B tokens<br>code_exec_trace_v2 — 5.78M docs, ~4.92B tokens<br>code_exec_synth_v2 — 3.49M docs, ~1.49B tokens<br>code_sft_codeio — 4.04M rows, 7.57B tokens (5.72B answer) |
 
 ```mermaid
@@ -112,6 +113,20 @@ flowchart LR
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| code_exec_out | ✅ pass | all | every answer is the recorded result of running f on that input in the sandbox | re-execution of 4,000 sampled docs per group under 2 unseen seeds | v1 re-execution found 1 failing case in 27,337, cause not recorded |
+| code_exec_in | ✅ pass | all | recorded execution: f(input) == output | sampled re-execution under unseen seeds | see code_exec_out |
+| code_exec_trace | ✅ pass | all | line-level state recorded by the tracer during execution | sampled re-execution under unseen seeds | - |
+| code_exec_synth | ✅ pass | all | procedural programs executed; outputs recorded | sampled re-execution under unseen seeds | - |
+| code_exec_out_v2 | ✅ pass | all | recorded execution result per input | 27,472 / 27,472 sampled cases re-executed under unseen seeds pass | - |
+| code_exec_in_v2 | ✅ pass | all | recorded execution: f(input) == output | sampled re-execution passes | - |
+| code_exec_trace_v2 | ✅ pass | all | line-level state recorded during execution | sampled re-execution passes | - |
+| code_exec_synth_v2 | ✅ pass | all | procedural programs executed; outputs recorded | sampled re-execution passes | - |
+| code_sft_codeio | ❌ fail | none | label copied from the CodeI/O dataset (last turn 'Correct output!' / 'Correct input!'); we did not re-execute | none | re-execute every predicted output/input against its function, or drop the group |
 
 <!-- END GENERATED -->
 

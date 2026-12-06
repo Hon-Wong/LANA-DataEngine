@@ -139,3 +139,5 @@ edges:
   - [fnj, php, "149,794 rows"]
   - [php, dsv]
   - [dsv, out]
+verification:   # top-level rule (POLICIES.md), audited 2026-12-06
+  - {output: out, status: partial, executed: all, cases: "rewritten module compiles, its tests pass twice, and >= 1 mutant is killed", negative_control: "mutant kill per row", gap: "308 of 9,555 PHP rows ran with zend.assertions=-1 (assert() was a no-op); re-run with -d zend.assertions=1 -d assert.exception=1 and drop failures before admission"}

@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2, L5 |
 | Targets (abilities the data is for) | BigCodeBench, DS-1000, HumanEval-X, MultiPL-E |
 | Generator / judge models | Qwen3.8-Flash-Next BF16 (thinking on, max 48k new tokens; 33 two-node instances) |
+| Execution + case verification | ✅ pass (pass 3) |
 | Outputs | code_syn_s1 — 33,119 docs, 85.4M tokens<br>code_syn_s2 — 42,699 docs, 20.6M tokens<br>code_syn_s3 — 36,828 docs, 30.7M tokens<br>code_syn_s3b — 35,907 docs, ~28.0M tokens |
 
 ```mermaid
@@ -78,6 +79,14 @@ flowchart LR
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| code_syn_s1 | ✅ pass | all | unittest passes twice and >= 1 of up to 4 semantic AST mutants fails | mutant must fail (per row) | - |
+| code_syn_s2 | ✅ pass | all | result equals an independent expected value on 3 cases, twice | mutant of the solution must fail (per row) | - |
+| code_syn_s3b | ✅ pass | all | compiles, tests pass twice in 8 languages | a still-compiling mutant must fail (per row) | S3 executor ran PHP with zend.assertions=-1; 12-06 audit: 0 kept PHP/C# rows rely on assert() |
 
 <!-- END GENERATED -->
 

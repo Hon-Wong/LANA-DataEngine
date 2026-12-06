@@ -3,6 +3,27 @@
 Hard rules for all data work in this repository. A pipeline that cannot meet one documents the exception in its
 README and in `docs/decisions/`.
 
+## Top-level rule: every row executed and checked by verifiable cases (set 2026-12-06)
+
+Every code data row that presents code as a solution or answer must be **executed** in a declared environment and
+**pass verifiable test cases** before it can enter a training mixture. This covers synthesized, rewritten, translated
+and exercise data, execution-reasoning documents, and code answers in instruction or chat data.
+
+- **Verifiable case:** a check that fails when the answer is wrong, such as an assertion that is reached, comparison
+  with a recorded execution result, a differential test against an independent solution, or a semantic mutant that
+  must fail. A test file with no reached check does not count.
+- **Every row:** sampling a share of rows is not enough. Rows that cannot be run, or that have no verifiable case,
+  are dropped (precision over recall). Labels copied from an external dataset count only after we re-execute them.
+- **The verifier itself is checked:** it states its interpreter and compiler flags and is shown to reject a
+  known-wrong case. For example, PHP needs `zend.assertions=1`, C# needs `-d:DEBUG`, Java needs `-ea`, and Python
+  must not run with `-O`.
+- **Recorded per row:** a stamp `{stage: verify, tool@version, env, n_cases, passed, negative_control}`.
+- **Recorded per pipeline:** each `pipeline.yaml` carries a `verification` block, one entry per output. The pipeline
+  index shows each pipeline's compliance.
+
+Data that is not code (prose, multiple-choice, math text) and raw organic repository code are outside this rule. They
+are marked `n/a` in the index and are governed by the rules below.
+
 ## Data
 
 1. **Precision over recall.** When a row is doubtful, drop it. Do not patch suspicious rows with templates or

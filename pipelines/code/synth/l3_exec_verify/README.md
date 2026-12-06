@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2, L4, L5 |
 | Targets (abilities the data is for) | EvalPlus, MBPP, MultiPL-E, HumanEval-X |
 | Generator / judge models | none for the execution-verified groups; regenerated-SFT side branch only: Qwen3.8-Flash-Next BF16 (answers and test repair) |
+| Execution + case verification | ⚠️ partial (pass 10, partial 1) |
 | Outputs | code_ultra_l3_exec — 13,446,773 rows / 17.81B tokens<br>code_ultra_l3_exec_codex — 6,624,227 rows / 8.74B tokens<br>HF LANA-research/LANA-Code-L3-Verified — 795,558 rows / 2.29B native tokens<br>l3_freeze_20261104 (retry2 SFT) — 3,557 rows / 23.7M native tokens<br>code_ultra_l3_ext_java — 10,561,295 rows / 13.49B tokens<br>code_ultra_l3_ext_js — 3,649,132 rows / 3.45B tokens<br>code_ultra_l3_ext_rs — 341,590 rows / 0.49B tokens<br>code_ultra_l3_ext_sh — 84,288 rows / 0.10B tokens<br>code_ultra_l3_ext_go — 886,899 rows / 1.04B tokens<br>code_ultra_l3_ext_cs — 1,293,788 rows / 1.57B tokens<br>code_ultra_l3_ext_php — 942,853 rows / 1.57B tokens |
 
 ```mermaid
@@ -143,6 +144,22 @@ flowchart LR
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| code_ultra_l3_exec | ✅ pass | all | own test file: exit 0 and >= 1 assert (python -I, so asserts are on; g++ -O2 without NDEBUG) | not recorded | asserts counted, not proven reached |
+| code_ultra_l3_exec_codex | ✅ pass | all | same runner and rule as code_ultra_l3_exec | not recorded | asserts counted, not proven reached |
+| HF LANA-research/LANA-Code-L3-Verified | ✅ pass | all | repaired test passes the new answer; >= max(2, half) asserts kept and reached (witness) | witness checks asserts are reached | - |
+| l3_freeze_20261104 (retry2 SFT) | ✅ pass | all | fresh answer passes a fresh repaired test with reached asserts | witness checks asserts are reached | - |
+| code_ultra_l3_ext_java | ✅ pass | all | javac + java -ea; exit 0 and >= 1 check in the test | -ea on; known-wrong case not recorded | - |
+| code_ultra_l3_ext_js | ✅ pass | all | node 20; exit 0 and >= 1 assert/throw in the test | not recorded | - |
+| code_ultra_l3_ext_rs | ✅ pass | all | rustc 1.82 then run; exit 0 and >= 1 assert!/assert_eq!/assert_ne! | not recorded | 2 of 63 row groups never executed and not in the output |
+| code_ultra_l3_ext_sh | ⚠️ partial | all | bash; exit 0 and >= 1 check matched by regex (assert*, exit 1, '// {', '[[ ]] //', 'test ') | not recorded | regex accepts weak checks (a bare 'test ' or '// {' may not test the answer); 1 of 16 row groups not executed |
+| code_ultra_l3_ext_go | ✅ pass | all | go test (Go 1.23, GOPROXY=off); exit 0 and >= 1 check | not recorded | - |
+| code_ultra_l3_ext_cs | ✅ pass | all | mcs -d:DEBUG in the MultiPL-E container; exit 0 and >= 1 Debug/Trace.Assert or throw | DEBUG defined so Debug.Assert is live | - |
+| code_ultra_l3_ext_php | ✅ pass | all | php -d zend.assertions=1 -d assert.exception=1; exit 0 and >= 1 assert/throw/exit(1) | assertions explicitly enabled | - |
 
 <!-- END GENERATED -->
 

@@ -264,3 +264,13 @@ edges:
   - [o_mcq, mix, v7]
   - [o_gsm, mix, v7]
   - [o_math, mix, v7]
+verification:   # top-level rule (POLICIES.md), audited 2026-12-06
+  - {output: o_lang, status: pass, executed: upstream, cases: "answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises", negative_control: "upstream mutant check"}
+  - {output: o_ds, status: pass, executed: all, cases: "answer passes all 3 input cases twice", negative_control: "a copy mutant that recreates the example inputs must fail"}
+  - {output: o_stdin, status: pass, executed: all, cases: "solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample", negative_control: "single-case layout: a mutant that reads T and loops must fail"}
+  - {output: o_stdin_chat, status: pass, executed: all, cases: "same problems and checks as code_fs_stdin", negative_control: "same as code_fs_stdin"}
+  - {output: o_mbpp, status: pass, executed: all, cases: "solution + its 3 asserts pass twice", negative_control: "not recorded"}
+  - {output: o_crux, status: pass, executed: all, cases: "f(input) equals the asserted output in value, type and repr, twice", negative_control: "not recorded"}
+  - {output: o_mcq, status: n/a, executed: n/a, cases: "not code: three independent models answer correctly without the gold answer"}
+  - {output: o_gsm, status: n/a, executed: n/a, cases: "not code: three independent models reach the gold answer"}
+  - {output: o_math, status: n/a, executed: n/a, cases: "not code: three independent models reach the gold answer"}

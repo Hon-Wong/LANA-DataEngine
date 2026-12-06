@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2, L3, L5 |
 | Targets (abilities the data is for) | HumanEval-X, MultiPL-E, DS-1000, LiveCodeBench, MBPP, CRUXEval, MMLU, ARC-Challenge, HellaSwag, GSM8K, MATH |
 | Generator / judge models | Qwen3.8-Flash-Next BF16 (S4 generation and verifier); verifiers Qwen3.8-27B and MiniMax-M3.1-Flash (converted to BF16) |
+| Execution + case verification | ✅ pass (pass 6, n/a 3) |
 | Outputs | cc_fmt_lang__le8k — 15,725 chats, ~17.8M tokens<br>code_fmt_ds — 14,989 docs, 25M chars<br>code_fs_stdin — 7,861 docs, 19.0M chars<br>cc_fmt_stdin__le8k — 3,023 chats, 1.56M tokens<br>code_fs_mbpp — 17,789 docs, 85.0M chars<br>code_fs_crux — 14,857 docs, 16.8M chars<br>gen_fs_mcq — 52,065 docs, 64.2M chars<br>gen_fs_gsm — 6,915 docs, 23.1M chars<br>gen_fs_math — 5,301 docs, 14.0M chars |
 
 ```mermaid
@@ -104,6 +105,20 @@ flowchart LR
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| cc_fmt_lang__le8k | ✅ pass | upstream | answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises | upstream mutant check | - |
+| code_fmt_ds | ✅ pass | all | answer passes all 3 input cases twice | a copy mutant that recreates the example inputs must fail | - |
+| code_fs_stdin | ✅ pass | all | solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample | single-case layout: a mutant that reads T and loops must fail | - |
+| cc_fmt_stdin__le8k | ✅ pass | all | same problems and checks as code_fs_stdin | same as code_fs_stdin | - |
+| code_fs_mbpp | ✅ pass | all | solution + its 3 asserts pass twice | not recorded | - |
+| code_fs_crux | ✅ pass | all | f(input) equals the asserted output in value, type and repr, twice | not recorded | - |
+| gen_fs_mcq | ➖ n/a | n/a | not code: three independent models answer correctly without the gold answer | - | - |
+| gen_fs_gsm | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | - |
+| gen_fs_math | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | - |
 
 <!-- END GENERATED -->
 

@@ -30,6 +30,7 @@ between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->` in the README an
 | `targets` | no | abilities or benchmarks the data is meant to improve (names only, no model scores) |
 | `teacher` | no | generator / judge / verifier models used |
 | `direction` | no | `LR` (default) or `TD` |
+| `verification` | yes for `synth` and `post` | one entry per non-dropped output: the top-level rule in POLICIES.md (executed + verifiable cases); see below |
 | `nodes` | yes | list, see below |
 | `edges` | yes | list of `[from, to]` or `[from, to, "label"]` with node ids |
 
@@ -54,6 +55,22 @@ refinement (rewrite), `L5` generation of new content (synthesis, CoT, trajectori
 
 Labels: keep them short (a few words); the full rule goes in `note` and the README. Counts: state the unit (`problems`, `files`, `rows`, `docs`, `B tokens`) and keep them to what the sources
 support. Mark a count `~` when it is an estimate.
+
+## Verification block
+
+```yaml
+verification:
+  - output: o1                 # output node id
+    status: pass               # pass | partial | fail | n/a
+    executed: all              # all | upstream (answer already executed elsewhere) | sample | none | n/a
+    cases: "tests pass twice; >= 1 semantic mutant fails"     # what makes a wrong answer fail
+    negative_control: "mutant must fail per row"              # how the verifier was shown to reject wrong answers
+    gap: "..."                 # what is missing for a full pass (optional)
+```
+
+`pass` requires every row executed (`all` or `upstream`) and a check that fails on a wrong answer. `sample` alone is
+never `pass`. The README shows the table; the index shows the worst status per pipeline. Registry rows without a
+directory may set `verified:` directly; `acquire`, `publish`, `eval`, `serve` and `tools` default to `n/a`.
 
 ## Example
 

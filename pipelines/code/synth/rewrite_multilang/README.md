@@ -13,6 +13,7 @@
 | Stage / levels | synth / L1, L2, L3, L4 |
 | Targets (abilities the data is for) | MultiPL-E, HumanEval-X |
 | Generator / judge models | Qwen3.8-Flash-Next (BF16, no-think) as rewriter and first judge; DeepSeek-V4.1-Flash-1017 (thinking, two votes) as re-judge, calibrated 2026-12-06, full run pending |
+| Execution + case verification | ⚠️ partial (partial 1) |
 | Outputs | pending: no trainer group yet — ~55k rows (projected) |
 
 ```mermaid
@@ -62,6 +63,12 @@ flowchart TD
 ```
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
+
+### Verification (top-level rule: executed + verifiable cases)
+
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Gap |
+|---|---|---|---|---|---|
+| pending: no trainer group yet | ⚠️ partial | all | rewritten module compiles, its tests pass twice, and >= 1 mutant is killed | mutant kill per row | 308 of 9,555 PHP rows ran with zend.assertions=-1 (assert() was a no-op); re-run with -d zend.assertions=1 -d assert.exception=1 and drop failures before admission |
 
 <!-- END GENERATED -->
 
