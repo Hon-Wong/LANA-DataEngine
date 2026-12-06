@@ -13,7 +13,7 @@
 | Stage / levels | synth / L1, L2, L3, L5 |
 | Targets (abilities the data is for) | MultiPL-E, HumanEval-X |
 | Generator / judge models | Qwen3.8-Flash-Next (BF16, no-think) for generation, the A3 problem judge, the A4 independent solver and the G row gate; MiniMax-M3.1-Flash (BF16) for the cross-family problem vote (A7) |
-| Execution + case verification | ⚠️ partial (partial 2) |
+| Execution + case verification | ✅ pass (pass 2; 2 with legacy records) |
 | Outputs | code_xlate_kcfb — 10,049 docs, 16.7M chars (32 files)<br>code_xlate_ocfb — 297,758 docs, 369.4M chars (60 files) |
 
 ```mermaid
@@ -96,12 +96,12 @@ flowchart TD
 
 ### Verification (top-level rule: executed + verifiable cases)
 
-Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows.
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records.
 
 | Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
 |---|---|---|---|---|---|---|
-| code_xlate_kcfb | ⚠️ partial | all | translated tests pass in the MultiPL-E container; source problem passed A4 differential test (independent solution agrees on original tests + 20 fuzzed inputs) | MultiPL-E PHP tests throw on mismatch (no assert()), so zend.assertions=-1 does not hide failures | coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | records: logs=truncated, program=reconstructible |
-| code_xlate_ocfb | ⚠️ partial | all | same as code_xlate_kcfb | same as code_xlate_kcfb | coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | records: logs=truncated, program=reconstructible |
+| code_xlate_kcfb | ✅ pass | all | translated tests pass in the MultiPL-E container; source problem passed A4 differential test (independent solution agrees on original tests + 20 fuzzed inputs) | MultiPL-E PHP tests throw on mismatch (no assert()), so zend.assertions=-1 does not hide failures | *legacy*, executed before 2026-12-06: coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | - |
+| code_xlate_ocfb | ✅ pass | all | same as code_xlate_kcfb | same as code_xlate_kcfb | *legacy*, executed before 2026-12-06: coverage all; tests stored; program reconstructible; logs truncated; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/xlate/prod3/prod_v4/*/exec` | - |
 
 <!-- END GENERATED -->
 

@@ -32,7 +32,10 @@ EXECUTED = {"all", "upstream", "sample", "none", "n/a"}
 VER_REQUIRED_STAGES = {"synth", "post"}
 REC_OK = {"coverage": {"all"}, "logs": {"full"}, "tests": {"stored", "in-row"}, "program": {"stored", "in-row"},
           "negative_control": {"stored", "n/a"}}
-REC_FIELDS = {"path", "schema", "coverage", "program", "tests", "logs", "negative_control", "storage"}
+REC_FIELDS = {"path", "schema", "coverage", "program", "tests", "logs", "negative_control", "storage", "legacy"}
+# project lead, 2026-12-06: outputs executed before the evidence rule keep their records as they are (legacy: true);
+# every execution from that date on writes complete lana-verify-v1 records.
+RECORDS_RULE_DATE = "2026-12-06"
 
 
 def rec_missing(v):
@@ -42,6 +45,8 @@ def rec_missing(v):
     r = v.get("records")
     if not r:
         return ["per-row records not audited"]
+    if r.get("legacy") is True:
+        return []
     miss = [f"{k}={r.get(k)}" for k, ok in REC_OK.items() if r.get(k) not in ok]
     if r.get("storage") == "scratch":
         miss.append("storage=scratch")
@@ -131,6 +136,8 @@ def validate_pipe(p, path, reg_ids, errs):
                 errs.append(f"{path}: verification {v.get('output')}: status must be pass/partial/fail/n/a")
             if v.get("executed") not in EXECUTED:
                 errs.append(f"{path}: verification {v.get('output')}: executed must be one of {sorted(EXECUTED)}")
+            if (v.get("records") or {}).get("legacy") not in (None, True):
+                errs.append(f"{path}: verification {v.get('output')}: records.legacy must be true or absent")
             if v.get("records") is not None and set(v["records"]) - REC_FIELDS:
                 errs.append(f"{path}: verification {v.get('output')}: unknown records keys {sorted(set(v['records']) - REC_FIELDS)}")
             if not v.get("cases"):
@@ -200,14 +207,17 @@ def ver_table(p):
     lab = {n["id"]: n["label"] for n in p["nodes"]}
     t = ["### Verification (top-level rule: executed + verifiable cases)", "",
          "Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) "
-         "are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows.",
+         "are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. "
+         f"Outputs executed before {RECORDS_RULE_DATE} keep their records as they are (marked *legacy*); "
+         "new executions write complete records.",
          "", "| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |",
          "|---|---|---|---|---|---|---|"]
     for v in ver:
         cell = lambda x: str(x).replace("|", "/").replace("\n", " ") if x else "-"
         r = v.get("records")
-        rec = ("; ".join(f"{k} {r[k]}" for k in ("coverage", "tests", "program", "logs", "negative_control", "storage")
-                         if k in r) + (f"; `{r['path']}`" if r.get("path") else "")) if r else "not audited"
+        rec = (("*legacy*, executed before " + RECORDS_RULE_DATE + ": " if r.get("legacy") else "")
+               + "; ".join(f"{k} {r[k]}" for k in ("coverage", "tests", "program", "logs", "negative_control", "storage")
+                           if k in r) + (f"; `{r['path']}`" if r.get("path") else "")) if r else "not audited"
         gap = "; ".join(x for x in [v.get("gap"), ("records: " + ", ".join(rec_missing(v))) if rec_missing(v) else None] if x)
         t.append(f"| {cell(lab[v['output']])} | {VER[eff_status(v)]} | {v['executed']} | {cell(v['cases'])} | "
                  f"{cell(v.get('negative_control'))} | {cell(rec)} | {cell(gap)} |")
@@ -228,7 +238,9 @@ def header(p):
         cnt = {}
         for v in p["verification"]:
             cnt[eff_status(v)] = cnt.get(eff_status(v), 0) + 1
-        rows.append(("Execution + case verification", VER[vs] + " (" + ", ".join(f"{k} {c}" for k, c in cnt.items()) + ")"))
+        nleg = sum(1 for v in p["verification"] if (v.get("records") or {}).get("legacy"))
+        rows.append(("Execution + case verification", VER[vs] + " (" + ", ".join(f"{k} {c}" for k, c in cnt.items())
+                     + (f"; {nleg} with legacy records" if nleg else "") + ")"))
     if outs:
         rows.append(("Outputs", "<br>".join(f"{o['label']}" + (f" — {o['count']}" if o.get("count") else "")
                                             for o in outs)))

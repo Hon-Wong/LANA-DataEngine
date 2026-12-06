@@ -13,7 +13,7 @@
 | Stage / levels | synth / L1, L2, L3, L5 |
 | Targets (abilities the data is for) | HumanEval-X, MultiPL-E, DS-1000, LiveCodeBench, MBPP, CRUXEval, MMLU, ARC-Challenge, HellaSwag, GSM8K, MATH |
 | Generator / judge models | Qwen3.8-Flash-Next BF16 (S4 generation and verifier); verifiers Qwen3.8-27B and MiniMax-M3.1-Flash (converted to BF16) |
-| Execution + case verification | ⚠️ partial (partial 6, n/a 3) |
+| Execution + case verification | ✅ pass (pass 6, n/a 3; 6 with legacy records) |
 | Outputs | cc_fmt_lang__le8k — 15,725 chats, ~17.8M tokens<br>code_fmt_ds — 14,989 docs, 25M chars<br>code_fs_stdin — 7,861 docs, 19.0M chars<br>cc_fmt_stdin__le8k — 3,023 chats, 1.56M tokens<br>code_fs_mbpp — 17,789 docs, 85.0M chars<br>code_fs_crux — 14,857 docs, 16.8M chars<br>gen_fs_mcq — 52,065 docs, 64.2M chars<br>gen_fs_gsm — 6,915 docs, 23.1M chars<br>gen_fs_math — 5,301 docs, 14.0M chars |
 
 ```mermaid
@@ -108,16 +108,16 @@ flowchart LR
 
 ### Verification (top-level rule: executed + verifiable cases)
 
-Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows.
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records.
 
 | Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
 |---|---|---|---|---|---|---|
-| cc_fmt_lang__le8k | ⚠️ partial | upstream | answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises | upstream mutant check | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `codesyn_exercises records (answers are codesyn solutions verbatim)` | records: logs=truncated, program=reconstructible, negative_control=result-only |
-| code_fmt_ds | ⚠️ partial | all | answer passes all 3 input cases twice | a copy mutant that recreates the example inputs must fail | coverage all; tests stored; program reconstructible; logs truncated; negative_control stored; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/p1` | records: logs=truncated, program=reconstructible |
-| code_fs_stdin | ⚠️ partial | all | solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample | single-case layout: a mutant that reads T and loops must fail | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | records: logs=truncated, program=reconstructible, negative_control=result-only |
-| cc_fmt_stdin__le8k | ⚠️ partial | all | same problems and checks as code_fs_stdin | same as code_fs_stdin | coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | records: logs=truncated, program=reconstructible, negative_control=result-only |
-| code_fs_mbpp | ⚠️ partial | all | solution + its 3 asserts pass twice | not recorded | coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | records: logs=status-only |
-| code_fs_crux | ⚠️ partial | all | f(input) equals the asserted output in value, type and repr, twice | not recorded | coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | records: logs=status-only |
+| cc_fmt_lang__le8k | ✅ pass | upstream | answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises | upstream mutant check | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `codesyn_exercises records (answers are codesyn solutions verbatim)` | - |
+| code_fmt_ds | ✅ pass | all | answer passes all 3 input cases twice | a copy mutant that recreates the example inputs must fail | *legacy*, executed before 2026-12-06: coverage all; tests stored; program reconstructible; logs truncated; negative_control stored; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/p1` | - |
+| code_fs_stdin | ✅ pass | all | solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample | single-case layout: a mutant that reads T and loops must fail | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
+| cc_fmt_stdin__le8k | ✅ pass | all | same problems and checks as code_fs_stdin | same as code_fs_stdin | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
+| code_fs_mbpp | ✅ pass | all | solution + its 3 asserts pass twice | not recorded | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
+| code_fs_crux | ✅ pass | all | f(input) equals the asserted output in value, type and repr, twice | not recorded | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
 | gen_fs_mcq | ➖ n/a | n/a | not code: three independent models answer correctly without the gold answer | - | not audited | - |
 | gen_fs_gsm | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | not audited | - |
 | gen_fs_math | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | not audited | - |

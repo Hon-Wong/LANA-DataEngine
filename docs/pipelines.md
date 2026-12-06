@@ -124,13 +124,13 @@ Verified = the top-level rule in [POLICIES.md](../POLICIES.md): every code answe
 | code | pretrain | Credential scrubbing | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/scrub_secrets/README.md) |
 | code | pretrain | Standardize code files to lana-doc | claude-f92a5d38 | ⚪ planned | ➖ n/a | - | [diagram](../pipelines/code/pretrain/standardize_files/README.md) |
 | code | publish | LANA-Code / LANA-Code-2 Hugging Face publication | claude-f92a5d38 | 🟢 active | ➖ n/a | LANA-Code 7 tables + raw s100-2 ~6.6 TB; LANA-Code-2 raw s100-0/1/8/9 ~6.6 TB (org cap) (12-06) | [diagram](../pipelines/code/publish/hf_lanacode/README.md) |
-| code | synth | Teacher-synthesized verified exercises (S1/S2/S3) | claude-623cf627 | 🔵 frozen | ⚠️ partial | code_syn_s1/s2/s3b 33,119/42,699/35,907 docs, ~134M tokens (12-01) | [diagram](../pipelines/code/synth/codesyn_exercises/README.md) |
+| code | synth | Teacher-synthesized verified exercises (S1/S2/S3) | claude-623cf627 | 🔵 frozen | ✅ pass | code_syn_s1/s2/s3b 33,119/42,699/35,907 docs, ~134M tokens (12-01) | [diagram](../pipelines/code/synth/codesyn_exercises/README.md) |
 | code | synth | Execution-reasoning data (output/input prediction, traces) | claude-623cf627 | 🔵 frozen | ❌ fail | v2 11.56B tokens / 19.89M docs; code_sft_codeio 7.57B; v1 1.10B (11-29) | [diagram](../pipelines/code/synth/exec_reasoning/README.md) |
-| code | synth | Answer-format data (language, few-shot, stdin) | claude-623cf627 | 🔵 frozen | ⚠️ partial | 9 groups, ~139k docs/chats (11-28) | [diagram](../pipelines/code/synth/format_data/README.md) |
+| code | synth | Answer-format data (language, few-shot, stdin) | claude-623cf627 | 🔵 frozen | ✅ pass | 9 groups, ~139k docs/chats (11-28) | [diagram](../pipelines/code/synth/format_data/README.md) |
 | code | synth | L3 exercise execution verification | claude-623cf627 | 🔵 frozen | ⚠️ partial | 9 groups, 37.8M rows / ~48.3B tokens (11-28); HF release 795,558 rows (10-23) | [diagram](../pipelines/code/synth/l3_exec_verify/README.md) |
 | code | synth | Data-science notebooks to scripts | claude-623cf627 | 🔵 frozen | ❌ fail | 2,541,672 notebooks, ~5.76B tokens (11-28) | [diagram](../pipelines/code/synth/notebook_ds/README.md) |
 | code | synth | Multilingual signature-preserving rewrite | claude-623cf627 | 🟢 active | ⚠️ partial | 149,794 judge-PASS rows, not admitted; DSV41 re-judge pending (12-06) | [diagram](../pipelines/code/synth/rewrite_multilang/README.md) |
-| code | synth | Multilingual translation factory | claude-623cf627 | 🟢 active | ⚠️ partial | kcfb + ocfb 307,807 docs / 386M chars, 63,617 problems (12-01) | [diagram](../pipelines/code/synth/xlate_factory/README.md) |
+| code | synth | Multilingual translation factory | claude-623cf627 | 🟢 active | ✅ pass | kcfb + ocfb 307,807 docs / 386M chars, 63,617 problems (12-01) | [diagram](../pipelines/code/synth/xlate_factory/README.md) |
 | math | eval | Math benchmark collection and holdout index | claude-623cf627 | 🔵 frozen | ➖ n/a | 190 sources; 533k held-out questions (11-11) | - |
 | math | mix | LANA-math 8B chat-masked math mid-training mixture | claude-623cf627 | 🟤 dormant | ❔ unaudited | math ~700B pool (11-12) | - |
 | math | post | GSM8K RL prompt pools and RFT data | rl-session | 🟢 active | ❔ unaudited | pool_v23 95,783 prompts (11-28) | - |

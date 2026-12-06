@@ -30,10 +30,13 @@ pipelines/<domain>/<stage>/<name>/
   README.md  LOG.md  scripts/  (+ configs/, sbatch/ where used)
 tools/
   render_pipelines.py   validates pipeline.yaml + registry, renders diagrams and the index
+lana_de/
+  verify/               run programs under test and keep per-row evidence (lana-verify-v1)
+tests/                  python3 -m unittest discover -s tests
 ```
 
 Planned next (see `docs/decisions/20261202_top_level_plan.md`): `registry/datasets.yaml`, `components.yaml`,
-held-out registry, the shared decontamination index under `eval/decontam/`, and the `lana_de/` library.
+held-out registry, the shared decontamination index under `eval/decontam/`, and the rest of the `lana_de/` library.
 
 ## Taxonomy
 

@@ -11,8 +11,10 @@ The records sit next to the dataset they certify:
 ```
 <dataset_dir>/verify/
   part_*.parquet        lana-verify-v1 rows (zstd); one row per execution run
-  verify_info.json      counts, verifier versions, environment digests, coverage check result
-  .complete             written last
+  logs/<sha256>.gz      full stdout/stderr of runs whose output exceeded 1 MiB
+  admitted.parquet      row-level decision for every dataset row (row_id, admitted, reason)
+  verify_info.json      counts, verifier versions, environment digests, coverage, verifier self-test
+  .complete             written last, only if coverage holds and the verifier self-test passed
 ```
 
 - **Coverage:** every row of the dataset has at least one record. `verify_info.json` stores the result of the join
@@ -46,8 +48,8 @@ The records sit next to the dataset they certify:
 | duration_s | float32 | wall time |
 | stdout | str | full standard output (zstd-compressed in parquet) |
 | stderr | str | full standard error |
-| log_truncated | bool | must be false; if a log exceeds 1 MiB the full text goes to `verify/logs/<sha256>.zst` and `stdout`/`stderr` hold the first 64 KiB |
-| log_ref | str or null | path of the full log when `log_truncated` |
+| log_truncated | bool | true when a stream exceeds 1 MiB: its full text goes to `verify/logs/<sha256>.gz` and the inline field holds the first 64 KiB |
+| log_ref | str or null | JSON object `{stream: path}` of the full logs when `log_truncated` |
 | verdict | str | `pass`, `fail`, `error`, `timeout`, `skipped`; for `negative_control`, `fail` is the desired outcome |
 | verdict_reason | str | short machine-readable reason (`assert_failed`, `compile_error`, `no_checks`, ...) |
 | verifier | str | `<script>@<sha256[:12]>` of the runner that produced the verdict |
@@ -82,3 +84,40 @@ records:
 - `negative_control` is `stored` or `n/a`.
 
 Otherwise a declared `pass` is shown as `partial`, with the missing items listed.
+
+## Scope in time
+
+The evidence rule applies to executions from 2026-12-06 on (project lead, 2026-12-06). Outputs executed before keep
+their records as they are and set `legacy: true` in `records`; the renderer then shows their declared status. Their
+files were copied off scratch to `W/claude_verify_legacy_20261206/sc/` (28,003 files, 29.5 GB, `SHA256SUMS`).
+
+## Producing records: `lana_de.verify`
+
+```python
+from lana_de.verify import Env, RecordWriter, finalize, run_program, selftest, verifier_id
+
+env = Env(image="multipl_e_eval.sif", image_sha256=SIF_SHA, runtime="php", runtime_version="8.1.2",
+          flags="-d zend.assertions=1 -d assert.exception=1")
+cmd = ["singularity", "exec", SIF, "php", "-d", "zend.assertions=1", "-d", "assert.exception=1", "{file}"]
+ver = verifier_id(__file__)
+shm = f"/dev/shm/xlate{os.environ['SLURM_JOB_ID']}"          # never /tmp on compute nodes
+st = [selftest("php", command=cmd, env=env, workdir=shm, verifier=ver)]   # known-wrong answer must fail
+w = RecordWriter(f"{out}/verify", prefix=f"w{worker}")
+for row in rows:
+    for kind, idx, prog, mut in [("main", 0, row.program, None), ("repeat", 1, row.program, None),
+                                 ("negative_control", 2, row.mutant, row.mutation)]:
+        w.add(run_program(row_id=row.id, dataset_id="code_xlate_php", pipeline="code.synth.xlate_factory",
+                          run_kind=kind, run_index=idx, program=prog, tests=row.tests, n_cases=row.n_cases,
+                          n_checks=row.n_checks, env=env, command=cmd, workdir=shm, filename="prog.php",
+                          timeout_s=30, verifier=ver, mutation=mut, log_dir=f"{out}/verify/logs"))
+w.close()
+finalize(f"{out}/verify", all_candidate_ids, needs_negative_control=True, selftest=st)
+```
+
+- `run_program` captures stdout/stderr to files (each stream capped at 256 MiB; a run that hits the cap is an
+  `error` with reason `output_limit`) and kills the whole process group on timeout.
+- Rows refused before execution are recorded with `record_not_executed(..., reason=...)`.
+- `selftest` has known-correct / known-wrong pairs for Python, PHP, Java, C#, C++, JavaScript, TypeScript, Go, Rust
+  and shell. Each pair uses the language's own assertion mechanism, so `-O`, `zend.assertions=-1`, Java without `-ea`,
+  C# without DEBUG and C++ with NDEBUG are caught.
+- `python3 -m lana_de.verify.check <dir>/verify [--rows ids.txt]` validates a finished directory.

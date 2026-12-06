@@ -22,6 +22,13 @@ and exercise data, execution-reasoning documents, and code answers in instructio
   that ran, environment and command, exit code, full stdout/stderr, the verdict of every run (including the repeat run
   and the negative control), and the verifier version. Records cover 100% of the rows, rejected rows included, and live
   on WORK or Hugging Face, not only on scratch. A row without a complete record does not enter a mixture.
+- **From 2026-12-06 on** (project lead): the evidence rule applies to every execution from that date. Outputs
+  executed earlier keep their records as they are and are not re-run; their `records` carry `legacy: true` and the
+  legacy files were copied off scratch to `W/claude_verify_legacy_20261206/`. Data that was never executed (e.g.
+  `code_sft_codeio`, `code_notebook_ds`) counts as new: it must be executed with complete records before use.
+- **Use the shared runner:** new verifiers run programs through `lana_de.verify` (`run_program`, `RecordWriter`,
+  `finalize`, `selftest`), which writes lana-verify-v1 records, checks coverage and refuses to mark a dataset
+  complete without a passing verifier self-test. `python3 -m lana_de.verify.check <dir>/verify` validates the result.
 - **Per-row stamp in the dataset:** `{stage: verify, tool@version, record: <path>, verdict}` links each training row to
   its records.
 - **Recorded per pipeline:** each `pipeline.yaml` carries a `verification` block, one entry per output. The pipeline

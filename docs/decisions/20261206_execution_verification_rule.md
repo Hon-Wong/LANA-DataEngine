@@ -59,4 +59,18 @@ as `partial` until the records are complete.
 The size is about 55–60 GB for the rows now in training or published, and about 100–110 GB including rejected rows.
 CPU cost is roughly 0.17M rows per node-hour (three runs per row). That gives about 70 node-hours for the groups in
 the LANA-Coder mixture (L3 Go/C#/PHP, codesyn, format, xlate, rewrite, exec v2) and about 480 node-hours for all
-executed L3 rows. Waiting for the project lead's decision on scope and compute.
+executed L3 rows.
+
+**Decision (project lead, 2026-12-06):** outputs already executed are left as they are; new executions must comply.
+No re-execution of legacy outputs. Their `records` carry `legacy: true`. The shared runner `lana_de.verify` writes
+complete records for every new run. Data never executed (`code_sft_codeio`, `code_notebook_ds`) is treated as new.
+
+**Shared runner tested on Leonardo (2026-12-06)** with the production MultiPL-E container
+(`tests/cluster/leonardo_selftest.py`):
+- Production commands for Python, PHP, C#, Java, C++, JavaScript, Go, Rust and shell accept the known-correct
+  program and reject the known-wrong one.
+- Five broken setups are caught by the self-test: Python `-O`, PHP `zend.assertions=-1`, Java without `-ea`,
+  C++ with `-DNDEBUG`, and C# judged by exit code alone (mono exits 0 on a failed `Debug.Assert`, so C# verifiers
+  must judge stderr as `l3_cspx_inner.py` does).
+- End to end with PHP: the correct row is admitted, the wrong one is rejected (`main_fail`), and
+  `lana_de.verify.check` accepts the directory.

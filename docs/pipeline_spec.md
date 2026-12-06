@@ -78,7 +78,8 @@ verification:
 ```
 
 A declared `pass` is shown as `partial` until `records` shows complete evidence for every row (coverage all, full logs,
-tests and program kept, negative control stored, not on scratch).
+tests and program kept, negative control stored, not on scratch). Outputs executed before 2026-12-06 set
+`legacy: true` in `records` and keep their declared status; new executions use `lana_de.verify`.
 
 `pass` requires every row executed (`all` or `upstream`) and a check that fails on a wrong answer. `sample` alone is
 never `pass`. The README shows the table; the index shows the worst status per pipeline. Registry rows without a
