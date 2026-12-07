@@ -95,7 +95,8 @@ for rid, (sol, tests) in rows.items():
                           judge=php_judge, log_dir=os.path.join(vd, "logs")))
 w.close()
 st = [selftest("php", command=sx(PHP_ON), env=env, workdir=WORK, verifier=VER, judge=php_judge)]
-info = finalize(vd, list(rows), needs_negative_control=True, selftest=st)
+info = finalize(vd, list(rows), needs_negative_control=True, selftest=st, votes_required=0,
+                votes_na_reason="environment self-test, no task statements")
 errs = check.check(vd)
 res["e2e"] = {"n_admitted": info["n_admitted"], "reasons": info["reasons"], "complete": not errs, "errs": errs}
 print("e2e", json.dumps(res["e2e"]), flush=True)

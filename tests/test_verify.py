@@ -8,8 +8,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lana_de.verify import (Env, RecordWriter, admit, finalize, load_records, read_log, record_not_executed,  # noqa: E402
-                            run_program, selftest, verifier_id)
+from lana_de.verify import (Env, RecordWriter, VoteWriter, admit, admit_votes, finalize, load_records, parse_verdict, read_log,  # noqa: E402
+                            record_not_executed, review_prompt, run_program, selftest, verifier_id, vote_record)
 from lana_de.verify import check  # noqa: E402
 
 PY = Env(image="none", image_sha256=None, runtime="python", runtime_version=sys.version.split()[0], flags="(no -O)")
@@ -31,6 +31,12 @@ class Base(unittest.TestCase):
                            command=[sys.executable, "{file}"], workdir=self.work, filename="p.py",
                            timeout_s=kw.pop("timeout_s", 20), verifier=VER, mutation=mutation,
                            log_dir=os.path.join(self.d, "verify", "logs"), **kw)
+
+
+    def vote(self, row, k, answer, reply="checked\nVERDICT: PASS", statement="Add one and one.", finish="stop"):
+        return vote_record(row_id=row, dataset_id="t", pipeline="code.synth.test", vote_index=k, judge_model="j", sampling={"temperature": 0.6},
+                           statement=statement, answer=answer, prompt=review_prompt(statement, answer, "Python 3", "python"), reply=reply,
+                           finish_reason=finish, judge_code="x@1")
 
 
 class TestRun(Base):
@@ -102,6 +108,10 @@ class TestFinalize(Base):
                                   program="def f(): pass", tests="", n_cases=0, n_checks=0, env=PY, verifier=VER,
                                   reason="no_checks"))
         w.close()
+        vw = VoteWriter(vd)
+        for k in (0, 1):
+            vw.add(self.vote("a", k, good))
+        vw.close()
         self.assertEqual(len(load_records(vd)), 6)
         st = [selftest("python", command=[sys.executable, "{file}"], env=PY, workdir=self.work, verifier=VER)]
 
@@ -121,6 +131,43 @@ class TestFinalize(Base):
 
         info = finalize(vd, ["a", "b", "c"], needs_negative_control=True, selftest=None)
         self.assertFalse(os.path.exists(os.path.join(vd, ".complete")))   # no verifier self-test, not complete
+
+    def test_votes_are_enforced(self):
+        good, st = "assert 1 + 1 == 2\n", [selftest("python", command=[sys.executable, "{file}"], env=PY, workdir=self.work, verifier=VER)]
+
+        def build(name, votes):
+            vd = os.path.join(self.d, name)
+            w = RecordWriter(vd); v = VoteWriter(vd)
+            for i, kind in enumerate(["main", "repeat"]):
+                w.add(self.run_py(good, kind, i, row="a"))
+            for x in votes:
+                v.add(x)
+            w.close(); v.close()
+            return vd, finalize(vd, ["a"], needs_negative_control=False, selftest=st)
+
+        vd, info = build("two_pass", [self.vote("a", 0, good), self.vote("a", 1, good)])
+        self.assertEqual((info["reasons"], check.main([vd])), ({"admitted": 1}, 0))
+        vd, info = build("one_fail", [self.vote("a", 0, good), self.vote("a", 1, good, "VERDICT: FAIL - wrong example")])
+        self.assertEqual((info["reasons"], info["n_admitted_by_execution"], check.main([vd])), ({"vote_fail": 1}, 1, 0))
+        for name, votes in (("no_votes", []), ("one_vote", [self.vote("a", 0, good)]), ("same_vote_twice", [self.vote("a", 0, good)] * 2)):
+            vd, info = build(name, votes)
+            self.assertEqual((info["reasons"], info["n_admitted"]), ({"votes_missing": 1}, 0))
+            self.assertFalse(os.path.exists(os.path.join(vd, ".complete")))
+            self.assertNotEqual(check.main([vd]), 0)
+        vd, info = build("other_answer", [self.vote("a", k, "assert True is True\n") for k in (0, 1)])
+        self.assertEqual(info["reasons"], {"votes_on_another_answer": 1})
+        with self.assertRaises(ValueError):
+            finalize(vd, ["a"], needs_negative_control=False, selftest=st, votes_required=0)
+        info = finalize(vd, ["a"], needs_negative_control=False, selftest=st, votes_required=0, votes_na_reason="no task statement")
+        self.assertEqual(info["n_admitted"], 1)
+
+    def test_verdict_parsing(self):
+        self.assertEqual(parse_verdict("text\n**VERDICT: PASS**")[0], "pass")
+        self.assertEqual(parse_verdict("VERDICT: PASS\nwait\nVERDICT: FAIL - example 2 is wrong"), ("fail", "example 2 is wrong"))
+        self.assertEqual(parse_verdict("looks fine")[0], "fail")
+        self.assertEqual(parse_verdict("VERDICT: PASS", "length")[0], "fail")
+        a, b = self.vote("a", 0, "x = 1"), self.vote("a", 1, "x = 1", statement="Another task.")
+        self.assertEqual(admit_votes([a, b]), (False, "votes_on_different_texts"))
 
     def test_admit_rules(self):
         p = lambda k, v, n=1: {"run_kind": k, "verdict": v, "n_checks": n}

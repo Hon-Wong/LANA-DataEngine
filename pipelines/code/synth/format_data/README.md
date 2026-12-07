@@ -106,21 +106,21 @@ flowchart LR
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
 
-### Verification (top-level rule: executed + verifiable cases)
+### Verification (top-level rule: executed + verifiable cases + two votes)
 
-Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records.
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records. From 2026-12-07 on, two independent teacher votes on statement and answer must also both pass.
 
-| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
-|---|---|---|---|---|---|---|
-| cc_fmt_lang__le8k | ✅ pass | upstream | answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises | upstream mutant check | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `codesyn_exercises records (answers are codesyn solutions verbatim)` | - |
-| code_fmt_ds | ✅ pass | all | answer passes all 3 input cases twice | a copy mutant that recreates the example inputs must fail | *legacy*, executed before 2026-12-06: coverage all; tests stored; program reconstructible; logs truncated; negative_control stored; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/p1` | - |
-| code_fs_stdin | ✅ pass | all | solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample | single-case layout: a mutant that reads T and loops must fail | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
-| cc_fmt_stdin__le8k | ✅ pass | all | same problems and checks as code_fs_stdin | same as code_fs_stdin | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
-| code_fs_mbpp | ✅ pass | all | solution + its 3 asserts pass twice | not recorded | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
-| code_fs_crux | ✅ pass | all | f(input) equals the asserted output in value, type and repr, twice | not recorded | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
-| gen_fs_mcq | ➖ n/a | n/a | not code: three independent models answer correctly without the gold answer | - | not audited | - |
-| gen_fs_gsm | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | not audited | - |
-| gen_fs_math | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | not audited | - |
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Two votes | Per-row records | Gap |
+|---|---|---|---|---|---|---|---|
+| cc_fmt_lang__le8k | ✅ pass | upstream | answer is the S1/S3 solution verbatim, already executed with tests + mutant in codesyn_exercises | upstream mutant check | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `codesyn_exercises records (answers are codesyn solutions verbatim)` | - |
+| code_fmt_ds | ✅ pass | all | answer passes all 3 input cases twice | a copy mutant that recreates the example inputs must fail | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests stored; program reconstructible; logs truncated; negative_control stored; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/p1` | - |
+| code_fs_stdin | ✅ pass | all | solution reproduces expected output on encoded cases (multi: all and reversed) and the statement sample | single-case layout: a mutant that reads T and loops must fail | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
+| cc_fmt_stdin__le8k | ✅ pass | all | same problems and checks as code_fs_stdin | same as code_fs_stdin | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/s4/65391703` | - |
+| code_fs_mbpp | ✅ pass | all | solution + its 3 asserts pass twice | not recorded | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
+| code_fs_crux | ✅ pass | all | f(input) equals the asserted output in value, type and repr, twice | not recorded | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests stored; program stored; logs status-only; negative_control n/a; storage work; `W/claude_verify_legacy_20261206/sc/claude_fmtdata_20261127/fs` | - |
+| gen_fs_mcq | ➖ n/a | n/a | not code: three independent models answer correctly without the gold answer | - | - | not audited | - |
+| gen_fs_gsm | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | - | not audited | - |
+| gen_fs_math | ➖ n/a | n/a | not code: three independent models reach the gold answer | - | - | not audited | - |
 
 <!-- END GENERATED -->
 

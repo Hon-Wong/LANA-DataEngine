@@ -36,6 +36,31 @@ REC_FIELDS = {"path", "schema", "coverage", "program", "tests", "logs", "negativ
 # project lead, 2026-12-06: outputs executed before the evidence rule keep their records as they are (legacy: true);
 # every execution from that date on writes complete lana-verify-v1 records.
 RECORDS_RULE_DATE = "2026-12-06"
+# project lead, 2026-12-07: two teacher votes on statement and answer, both PASS. Legacy outputs were made before this rule.
+VOTES_RULE_DATE = "2026-12-07"
+VOTE_FIELDS = {"required", "coverage", "judge", "storage", "path"}
+
+
+def vote_missing(v):
+    """items of the two-vote rule that keep a declared pass from counting as pass"""
+    if v["status"] != "pass" or (v.get("records") or {}).get("legacy") is True:
+        return []
+    x = v.get("votes")
+    if isinstance(x, str) and x.startswith("n/a: ") and len(x) > 8:
+        return []
+    if not isinstance(x, dict):
+        return ["no two-vote review"]
+    miss = [] if isinstance(x.get("required"), int) and x["required"] >= 2 else [f"required={x.get('required')}"]
+    miss += [f"coverage={x.get('coverage')}"] if x.get("coverage") != "all" else []
+    miss += [f"storage={x.get('storage')}"] if x.get("storage") not in ("work", "hf") else []
+    return miss
+
+
+def vote_text(v):
+    x = v.get("votes")
+    if isinstance(x, dict):
+        return "; ".join(f"{k} {x[k]}" for k in ("required", "coverage", "judge", "storage") if k in x) + (f"; `{x['path']}`" if x.get("path") else "")
+    return x or (f"none (made before {VOTES_RULE_DATE})" if (v.get("records") or {}).get("legacy") else "none")
 
 
 def rec_missing(v):
@@ -54,7 +79,7 @@ def rec_missing(v):
 
 
 def eff_status(v):
-    return "partial" if rec_missing(v) else v["status"]
+    return "partial" if rec_missing(v) or vote_missing(v) else v["status"]
 VER_NA_STAGES = {"acquire", "publish", "eval", "serve", "tools"}
 STATUS_BADGE = {"active": "🟢 active", "frozen": "🔵 frozen", "paused": "🟡 paused", "planned": "⚪ planned",
                 "superseded": "⚫ superseded", "retired": "⚫ retired", "dormant": "🟤 dormant"}
@@ -140,6 +165,8 @@ def validate_pipe(p, path, reg_ids, errs):
                 errs.append(f"{path}: verification {v.get('output')}: records.legacy must be true or absent")
             if v.get("records") is not None and set(v["records"]) - REC_FIELDS:
                 errs.append(f"{path}: verification {v.get('output')}: unknown records keys {sorted(set(v['records']) - REC_FIELDS)}")
+            if isinstance(v.get("votes"), dict) and set(v["votes"]) - VOTE_FIELDS or isinstance(v.get("votes"), str) and not v["votes"].startswith("n/a: "):
+                errs.append(f"{path}: verification {v.get('output')}: votes must be a mapping with {sorted(VOTE_FIELDS)} or 'n/a: <reason>'")
             if not v.get("cases"):
                 errs.append(f"{path}: verification {v.get('output')}: describe the cases (or why n/a)")
         if outs - got:
@@ -205,22 +232,24 @@ def ver_table(p):
     if not ver:
         return ""
     lab = {n["id"]: n["label"] for n in p["nodes"]}
-    t = ["### Verification (top-level rule: executed + verifiable cases)", "",
+    t = ["### Verification (top-level rule: executed + verifiable cases + two votes)", "",
          "Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) "
          "are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. "
          f"Outputs executed before {RECORDS_RULE_DATE} keep their records as they are (marked *legacy*); "
-         "new executions write complete records.",
-         "", "| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |",
-         "|---|---|---|---|---|---|---|"]
+         "new executions write complete records. "
+         f"From {VOTES_RULE_DATE} on, two independent teacher votes on statement and answer must also both pass.",
+         "", "| Output | Status | Executed | Verifiable cases | Verifier negative control | Two votes | Per-row records | Gap |",
+         "|---|---|---|---|---|---|---|---|"]
     for v in ver:
         cell = lambda x: str(x).replace("|", "/").replace("\n", " ") if x else "-"
         r = v.get("records")
         rec = (("*legacy*, executed before " + RECORDS_RULE_DATE + ": " if r.get("legacy") else "")
                + "; ".join(f"{k} {r[k]}" for k in ("coverage", "tests", "program", "logs", "negative_control", "storage")
                            if k in r) + (f"; `{r['path']}`" if r.get("path") else "")) if r else "not audited"
-        gap = "; ".join(x for x in [v.get("gap"), ("records: " + ", ".join(rec_missing(v))) if rec_missing(v) else None] if x)
+        gap = "; ".join(x for x in [v.get("gap"), ("records: " + ", ".join(rec_missing(v))) if rec_missing(v) else None,
+                                     ("votes: " + ", ".join(vote_missing(v))) if vote_missing(v) else None] if x)
         t.append(f"| {cell(lab[v['output']])} | {VER[eff_status(v)]} | {v['executed']} | {cell(v['cases'])} | "
-                 f"{cell(v.get('negative_control'))} | {cell(rec)} | {cell(gap)} |")
+                 f"{cell(v.get('negative_control'))} | {cell(vote_text(v) if v['status'] != 'n/a' else None)} | {cell(rec)} | {cell(gap)} |")
     return "\n".join(t)
 
 

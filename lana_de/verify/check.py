@@ -15,6 +15,7 @@ import os
 import sys
 
 from .records import SCHEMA_VERSION, load_records
+from .votes import VOTE_SCHEMA, load_votes, parse_verdict
 
 
 def check(verify_dir, rows_file=None):
@@ -30,6 +31,16 @@ def check(verify_dir, rows_file=None):
         errs.append(f"coverage: {info.get('n_missing')} dataset rows have no record")
     if not info.get("selftest_ok"):
         errs.append("verifier self-test missing or failed")
+    if not info.get("votes_required") and not info.get("votes_na_reason"):
+        errs.append("no review votes and no reason why they do not apply (top-level rule, 2026-12-07)")
+    elif info.get("votes_required"):
+        if not info.get("votes_ok"):
+            errs.append("rows admitted by execution lack review votes")
+        for v in load_votes(verify_dir):
+            if v["schema_version"] != VOTE_SCHEMA or v["statement"] not in v["prompt"] or v["answer"] not in v["prompt"]:
+                errs.append(f"vote {v['vote_index']} of row {v['row_id']}: schema or prompt does not match statement and answer")
+            elif parse_verdict(v["reply"], v["finish_reason"])[0] != v["verdict"]:
+                errs.append(f"vote {v['vote_index']} of row {v['row_id']}: stored verdict differs from the reply")
     t = load_records(verify_dir)
     ids = set()
     for i, r in enumerate(t.to_pylist()):

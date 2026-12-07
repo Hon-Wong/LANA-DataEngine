@@ -30,7 +30,7 @@ between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->` in the README an
 | `targets` | no | abilities or benchmarks the data is meant to improve (names only, no model scores) |
 | `teacher` | no | generator / judge / verifier models used |
 | `direction` | no | `LR` (default) or `TD` |
-| `verification` | yes for `synth` and `post` | one entry per non-dropped output: the top-level rule in POLICIES.md (executed + verifiable cases); see below |
+| `verification` | yes for `synth` and `post` | one entry per non-dropped output: the top-level rule in POLICIES.md (executed + verifiable cases + two votes); see below |
 | `nodes` | yes | list, see below |
 | `edges` | yes | list of `[from, to]` or `[from, to, "label"]` with node ids |
 
@@ -65,6 +65,7 @@ verification:
     executed: all              # all | upstream (answer already executed elsewhere) | sample | none | n/a
     cases: "tests pass twice; >= 1 semantic mutant fails"     # what makes a wrong answer fail
     negative_control: "mutant must fail per row"              # how the verifier was shown to reject wrong answers
+    votes: {required: 2, coverage: all, judge: "Qwen3.8-Flash-Next, two samples", storage: work, path: W/<dir>/verify}   # or "n/a: <reason>"
     gap: "..."                 # what is missing for a full pass (optional)
     records:                   # per-row evidence (docs/schemas/lana-verify-v1.md)
       path: W/<dir>/verify
@@ -79,7 +80,8 @@ verification:
 
 A declared `pass` is shown as `partial` until `records` shows complete evidence for every row (coverage all, full logs,
 tests and program kept, negative control stored, not on scratch). Outputs executed before 2026-12-06 set
-`legacy: true` in `records` and keep their declared status; new executions use `lana_de.verify`.
+`legacy: true` in `records` and keep their declared status; new executions use `lana_de.verify`. From 2026-12-07 on a `pass` also needs
+`votes` with `required >= 2`, `coverage: all` and storage on WORK or Hugging Face, or `votes: "n/a: <reason>"` for data without a task statement.
 
 `pass` requires every row executed (`all` or `upstream`) and a check that fails on a wrong answer. `sample` alone is
 never `pass`. The README shows the table; the index shows the worst status per pipeline. Registry rows without a

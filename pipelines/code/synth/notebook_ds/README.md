@@ -54,13 +54,13 @@ flowchart LR
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
 
-### Verification (top-level rule: executed + verifiable cases)
+### Verification (top-level rule: executed + verifiable cases + two votes)
 
-Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records.
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records. From 2026-12-07 on, two independent teacher votes on statement and answer must also both pass.
 
-| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
-|---|---|---|---|---|---|---|
-| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | coverage none; tests none; program none; logs none; negative_control none; storage work | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Two votes | Per-row records | Gap |
+|---|---|---|---|---|---|---|---|
+| code_notebook_ds | ❌ fail | none | none: selection by imports and line statistics only | none | none | coverage none; tests none; program none; logs none; negative_control none; storage work | notebooks are not run (many need local data files); needs execution with available data or synthetic inputs plus checks, otherwise drop |
 
 <!-- END GENERATED -->
 

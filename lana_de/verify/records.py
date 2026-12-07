@@ -300,14 +300,20 @@ def admit(runs, needs_negative_control: bool, negative_control_rule: str = "all"
 
 
 def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, negative_control_rule: str = "all",
-             selftest=None, extra=None):
+             selftest=None, votes_required: int = 2, votes_na_reason: str | None = None, extra=None):
     """Coverage check and row decisions; writes verify_info.json, admitted.parquet and, if coverage holds, .complete.
+
+    A row is admitted only if execution admits it AND its `votes_required` review votes (votes.py) are all PASS. Rows rejected by
+    execution need no votes. votes_required=0 is for data without a task statement and needs `votes_na_reason`.
 
     `dataset_row_ids` are all candidate rows of the dataset, rejected ones included. `selftest` is the result of
     `selftest()` for every runtime used; finalize refuses to mark the directory complete without a passing one.
     """
     import pyarrow as pa
     import pyarrow.parquet as pq
+    from .votes import admit_votes, load_votes
+    if not votes_required and not votes_na_reason:
+        raise ValueError("votes_required=0 needs votes_na_reason (top-level rule: two votes on statement and answer)")
     t = load_records(verify_dir, columns=["row_id", "run_kind", "verdict", "n_checks", "verifier", "env",
                                           "log_truncated", "executed"])
     rows = t.to_pylist()
@@ -317,6 +323,17 @@ def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, 
     want = {str(x) for x in dataset_row_ids}
     missing = sorted(want - set(by_row))
     decisions = {rid: admit(by_row.get(rid, []), needs_negative_control, negative_control_rule) for rid in sorted(want)}
+    executed_ok = {rid for rid, d in decisions.items() if d[0]}
+    votes, by_vote = [], {}
+    if votes_required:
+        votes = load_votes(verify_dir, columns=["row_id", "vote_index", "statement", "answer", "verdict", "judge_model"])
+        for v in votes:
+            by_vote.setdefault(v["row_id"], []).append(v)
+        progs = load_records(verify_dir, columns=["row_id", "run_kind", "program"]).to_pylist()
+        main = {r["row_id"]: r["program"] for r in progs if r["run_kind"] == "main"}
+        for rid in executed_ok:
+            decisions[rid] = admit_votes(by_vote.get(rid, []), main.get(rid, ""), votes_required)
+    votes_ok = not any(d[1] == "votes_missing" for d in decisions.values())
     pq.write_table(pa.Table.from_pylist([{"row_id": k, "admitted": v[0], "reason": v[1]}
                                          for k, v in decisions.items()]),
                    os.path.join(verify_dir, "admitted.parquet"), compression="zstd")
@@ -326,7 +343,9 @@ def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, 
         "schema_version": SCHEMA_VERSION, "ts": _now(), "n_dataset_rows": len(want), "n_records": len(rows),
         "coverage_ok": not missing, "n_missing": len(missing), "missing_sample": missing[:20],
         "runs_by_kind": count("run_kind"), "verdicts": count("verdict"),
-        "n_admitted": sum(1 for v in decisions.values() if v[0]),
+        "n_admitted_by_execution": len(executed_ok), "n_admitted": sum(1 for v in decisions.values() if v[0]),
+        "votes_required": votes_required, "votes_na_reason": votes_na_reason, "n_votes": len(votes), "votes_ok": votes_ok,
+        "judge_models": sorted({v["judge_model"] for v in votes}),
         "reasons": {k: sum(1 for v in decisions.values() if v[1] == k) for k in sorted({v[1] for v in decisions.values()})},
         "needs_negative_control": needs_negative_control, "negative_control_rule": negative_control_rule,
         "verifiers": sorted({r["verifier"] for r in rows}),
@@ -338,7 +357,7 @@ def finalize(verify_dir: str, dataset_row_ids, *, needs_negative_control: bool, 
     with open(os.path.join(verify_dir, "verify_info.json"), "w") as f:
         json.dump(info, f, indent=1)
     done = os.path.join(verify_dir, ".complete")
-    if info["coverage_ok"] and st_ok:
+    if info["coverage_ok"] and st_ok and votes_ok:
         with open(done, "w") as f:
             f.write(info["ts"] + "\n")
     elif os.path.exists(done):

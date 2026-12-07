@@ -62,7 +62,20 @@ The records sit next to the dataset they certify:
   variants (`negative_control_rule="all"`, default), or at least one for sampled mutants (`"any"`), because a random mutant
   can be equivalent to the original. The rule used is stored in `verify_info.json`.
 
+- both review votes are PASS and are about exactly the executed answer (from 2026-12-07 on, see "Votes").
+
 The decision is stored in the dataset row's `stamps`, which links to the records.
+
+## Votes (lana-vote-v1, from 2026-12-07 on)
+
+`verify/votes_*.parquet`, one row per vote, at least two per row that execution admits:
+`row_id`, `dataset_id`, `pipeline`, `vote_index`, `judge_model`, `sampling`, `statement`, `answer`, `prompt`, `reply`, `reasoning`,
+`finish_reason`, `verdict` (`pass` / `fail`), `reason`, `judge_code`, `ts`.
+
+- `lana_de.verify.review_prompt` is the standard prompt. The judge sees the statement and the answer only.
+- `vote_record` derives the verdict from the reply. Anything but a finished reply whose last `VERDICT:` line says PASS is a fail.
+- `finalize` (default `votes_required=2`) admits a row only with both votes and writes `.complete` only if no executed row lacks votes.
+  `votes_required=0` needs `votes_na_reason`.
 
 ## Recording in pipeline.yaml
 
@@ -113,6 +126,10 @@ for row in rows:
                           n_checks=row.n_checks, env=env, command=cmd, workdir=shm, filename="prog.php",
                           timeout_s=30, verifier=ver, mutation=mut, log_dir=f"{out}/verify/logs"))
 w.close()
+v = VoteWriter(f"{out}/verify")                      # two samples of the judge for every row that passed execution
+for row, k, reply in judge_replies:                  # reply to review_prompt(row.statement, row.answer, "PHP 8.1", "php")
+    v.add(vote_record(row_id=row.id, vote_index=k, statement=row.statement, answer=row.answer, reply=reply.text, ...))
+v.close()
 finalize(f"{out}/verify", all_candidate_ids, needs_negative_control=True, selftest=st)
 ```
 

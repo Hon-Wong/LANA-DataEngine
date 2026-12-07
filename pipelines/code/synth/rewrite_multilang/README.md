@@ -64,13 +64,13 @@ flowchart TD
 
 <sub>Legend: grey = input · dashed blue = another pipeline · step colour = processing level (L0 acquire, L1 normalize, L2 rules/dedup/decontam, L3 model filter/judge, L4 rewrite, L5 generate) · orange box with thick border = keep/drop gate · green cylinder = output dataset · pink = training mixture</sub>
 
-### Verification (top-level rule: executed + verifiable cases)
+### Verification (top-level rule: executed + verifiable cases + two votes)
 
-Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records.
+Status counts as pass only when per-row records ([lana-verify-v1](../../../../docs/schemas/lana-verify-v1.md)) are complete: executed flag, tests, program, environment, exit code, full logs, every run's verdict, for all rows. Outputs executed before 2026-12-06 keep their records as they are (marked *legacy*); new executions write complete records. From 2026-12-07 on, two independent teacher votes on statement and answer must also both pass.
 
-| Output | Status | Executed | Verifiable cases | Verifier negative control | Per-row records | Gap |
-|---|---|---|---|---|---|---|
-| pending: no trainer group yet | ⚠️ partial | all | rewritten module compiles, its tests pass twice, and >= 1 mutant is killed | mutant kill per row | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/rewrite/v2prod/chunk_0*/job_*/follow` | 308 of 9,555 PHP rows ran with zend.assertions=-1 (assert() was a no-op); re-run with -d zend.assertions=1 -d assert.exception=1 and drop failures before admission |
+| Output | Status | Executed | Verifiable cases | Verifier negative control | Two votes | Per-row records | Gap |
+|---|---|---|---|---|---|---|---|
+| pending: no trainer group yet | ⚠️ partial | all | rewritten module compiles, its tests pass twice, and >= 1 mutant is killed | mutant kill per row | none (made before 2026-12-07) | *legacy*, executed before 2026-12-06: coverage all; tests in-row; program reconstructible; logs truncated; negative_control result-only; storage work; `W/claude_verify_legacy_20261206/sc/claude_data_breakthrough_20261128/rewrite/v2prod/chunk_0*/job_*/follow` | 308 of 9,555 PHP rows ran with zend.assertions=-1 (assert() was a no-op); re-run with -d zend.assertions=1 -d assert.exception=1 and drop failures before admission |
 
 <!-- END GENERATED -->
 

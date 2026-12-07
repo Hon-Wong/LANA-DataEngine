@@ -3,7 +3,7 @@
 Data pipelines of the LANA project: acquisition, processing into pretraining datasets, synthesis, post-training
 data, evaluation sets and training mixtures. One place to find what data exists, how it was made, and why.
 
-**Top-level rule:** every code answer row is executed and checked by verifiable test cases before it is used
+**Top-level rule:** every code answer row is executed, checked by verifiable test cases, and passed by two independent teacher votes on its statement and answer before it is used
 ([POLICIES.md](POLICIES.md)); each pipeline's compliance is in its README and in the index.
 
 **Start here:** [docs/pipelines.md](docs/pipelines.md) lists every registered pipeline, with an overview graph.

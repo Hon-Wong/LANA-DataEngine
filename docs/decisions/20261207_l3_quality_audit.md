@@ -19,3 +19,7 @@
 
 **Open.** A pilot tests a stronger route: the teacher corrects the task, repairs the test, writes a fresh answer, the row is executed with mutants, and two independent votes must pass.
 The acceptance limit is 5% defects in a blind review of 100 rows. No mixture was changed.
+
+**Decision (project lead, 2026-12-07):** the top-level rule gets a third condition. Two independent teacher votes on the statement and the
+answer must both pass ([POLICIES.md](../../POLICIES.md)). `lana_de.verify` enforces it: `finalize` admits a row only with both votes, and a pipeline output
+without votes is shown as `partial`. What happens to the L3 groups already in the LANA-Coder mixture is decided after the pilot.
