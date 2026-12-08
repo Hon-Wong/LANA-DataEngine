@@ -21,6 +21,8 @@ H=/leonardo_scratch/large/userexternal/hwang004/claude_ghhist_20261115
 PY=/leonardo_work/EUHPC_E07_125/ElliotVL/envs/veomni/bin/python
 SLOT=${1:?SLOT}
 RUN=$H/full/run_$(hostname -s)_s$SLOT; mkdir -p $RUN/logs
+# 2026-12-06: per-slot stop (frees one serial slot for HF uploads): SERIAL_STOP_s<SLOT> ends this slot without resubmitting
+[ -e $H/full/SERIAL_STOP_s$SLOT ] && { echo "$(date -u +%FT%TZ) job=$SLURM_JOB_ID slot $SLOT stop file, exit" >> $H/full/serial_logs/serial.log; exit 0; }
 log() { echo "$(date -u +%FT%TZ) job=$SLURM_JOB_ID $*" >> $H/full/serial_logs/serial.log; }
 [ -e $H/full/SERIAL_STOP ] || [ -e $H/full/STOP ] && { log "stop file, exit"; exit 0; }
 # 2026-12-02: also follow ghh_gapfill.sh ("<time> start <list> (kept ...)" in gapfill_*.log), newest line wins

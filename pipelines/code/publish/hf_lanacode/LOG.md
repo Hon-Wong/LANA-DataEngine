@@ -29,3 +29,14 @@
 - Root cause: GitHub repository names and user text legitimately contain `leonardo_work...` / Leonardo paths.
 - Fix: the check covers only fields our pipeline writes.
 - Lesson: never scan user content for our own path patterns.
+
+## 2026-12-08 LANA-Code-3 and LANA-Code-4
+- Eight more raw parts (>= 100 stars) published from 00:14Z to 10:15Z: 3/4/5/6 on LANA-Code-3, 7/a/b/c on LANA-Code-4
+  (239,124 repositories, 13.26 TB). Checked from the public side: shard counts match the cards, gated=manual, anonymous
+  download refused, all 13 parts link to each other.
+- Organisation per part moved from hard-coded names into `raw_orgs.tsv`; a storage refusal no longer stops the other
+  organisations.
+- Packing ran on login nodes at 30-120 shards/h; login02 was four times slower than login01, so one part was moved.
+  One serial uploader needs 60-95 min per 1.65 TB part including hashing.
+- Lesson: start detached jobs over ssh as a plain `setsid nohup cmd > /dev/null 2>&1 < /dev/null &` line; with `cd x && cmd &`
+  a subshell keeps the ssh channel open and the next command never runs.

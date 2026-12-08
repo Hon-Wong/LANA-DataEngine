@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack LANA's raw bare-repository archives into shards for LANA-Code-2/github-git-raw-<band>-<H>.
+"""Pack LANA's raw bare-repository archives into shards for <org>/github-git-raw-<band>-<H> (org: raw_orgs.tsv).
 
 Code-data session f92a5d38, 2026-12-06. Han: raw git packs published unchanged, gated with manual approval.
 Source: SC/claude_ghhist_20261115/full/bare/<pp>/<key>.tar (one tar of the bare repository per repository: full default-
@@ -33,8 +33,12 @@ CCOLS = ['key', 'repo', 'head', 'branch', 't', 'n_pr_refs', 'n_pr_remote', 'pack
          'size_kb', 'latest_ok']
 
 
-def repo_dir(band, h):
-    return f'{W}/stage2/LANA-Code-2__github-git-raw-{band}-{h}'
+ORGS = dict(x.split()[:2] for x in open(W + '/code/raw_orgs.tsv') if x.strip() and x[0] != '#')
+
+
+def repo_dir(band, h):  # KeyError = part not assigned to an organisation yet
+    org = ORGS[f'{band}-{h}']
+    return f"{W}/{'stage' if org == 'LANA-Code' else 'stage2'}/{org}__github-git-raw-{band}-{h}"
 
 
 def crawl_rows(band, h):

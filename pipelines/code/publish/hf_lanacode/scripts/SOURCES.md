@@ -1,12 +1,12 @@
 # Script sources
 
-Copied unchanged from `rl_distill_notes/claude_hf_lanacode_20261206/code/` (deployed to `SC/claude_hf_lanacode_20261206/code/`, run on Leonardo login nodes, debug-QOS compute nodes and lrd_all_serial nodes), 2026-12-06.
+Copied unchanged from `rl_distill_notes/claude_hf_lanacode_20261206/code/` (deployed to `SC/claude_hf_lanacode_20261206/code/`, run on Leonardo login nodes, debug-QOS compute nodes and lrd_all_serial nodes), 2026-12-06; raw-archive scripts updated 2026-12-08.
 
 | script | sha256 |
 |---|---|
 | `card_crawl.py` | `2089195ae3b188d8dc243af38de53a739fbd6ed98f9618cc16feeb1eb0763246` |
 | `card_phase2.py` | `8cfa89e265ccea74b944c3f5f796fc1dca966222e4bb952884d7fa9ced8d5c58` |
-| `card_raw.py` | `18b9ec8110d10e355e35403ac731d9cd09554b10b5b837434701817cc4184fc5` |
+| `card_raw.py` | `1797022e0f63a6dd17eba413e7115f480e5c0524b4b1cb3d9524cb5a011f9f5f` |
 | `card_registry.py` | `edf76274997b29bdc68abbe30d5a8fb1850cf073415965c36c3df93863704357` |
 | `card_snapshots.py` | `62e1704047c44b79826318217c9f17d7408a85561a912fb4f47067b7b8154886` |
 | `card_threads.py` | `74f48fef1e75d8474a9b81358e3904a776ea02c53223dda2b112e1ff494daa0d` |
@@ -23,12 +23,14 @@ Copied unchanged from `rl_distill_notes/claude_hf_lanacode_20261206/code/` (depl
 | `follow_threads.sh` | `40c8dbcde3f6bdfc0b8ee2f978ceb134c070711869a228d46d77a624bcd393eb` |
 | `hf_publish.py` | `606e8a734d34d2711e94c08913d5bfde4b71ada99d49fdbe0905b17336cff812` |
 | `hf_serial.sbatch` | `4486253d652fb1d031cc2a1e1c8ac25651786434a6f2564286e3a8d287505dfb` |
-| `pack_raw.py` | `c409ec1f5569bfc5ddcbdc85ece22c315191142dd3319f2c25e11a25b598f813` |
+| `pack_raw.py` | `8f22c413dd61cc4e755d502435fac33d8c372bd61b08e77fc47ba7991dd640ec` |
 | `phase2_dbg.sbatch` | `42d27736f4b63c0480e8dc19a80ea89c149b3e10f695ea12b97172af13d13c87` |
-| `raw_uploader.sbatch` | `bee2b5524fc6b4b81b01f50a94b8fdd7abb9d0b8a0e5ea2ac85d1cdc07c30e4c` |
+| `raw_orgs.tsv` | `9a0c456a213c3c7883902261fd8358f98b7e39083d8ad44e83b3428947981234` |
+| `raw_uploader.sbatch` | `da37bd2a997775b740b6e393efa2563da6c27c69429fc2a8fbe801408f4988a4` |
+| `refresh_raw_cards.py` | `e859788646db5e54e894866597a7359b371997b2760968fbec5072502aebe272` |
 | `republish.sh` | `4594a4eae77e2f3499834daa855811d83ed0d6159db43d2d6f2d367ff87c21d6` |
 | `run_crawl.sh` | `1c0f5706f6bbbb5a6728e8be8d6f8a4d9a68deefeeccee280ed62b4e6d5dd718` |
-| `run_raw.sh` | `063033e2f407ca1b119b3b1fcf1b99c0fd2eaf962e266b1819099ab770c7c5c0` |
+| `run_raw.sh` | `e77e89e387000a63cbb0ae3724846be0f8b5759966fc1bbb789fdc5f38073f5f` |
 | `run_registry.sh` | `271d37d51ecf5286ff9a819a9069f4b619783c63a9c6ac5d0891c2f987207ff8` |
 | `secrets_scan.py` | `e28df26780dd677e17da54a5160c859483e0c1b1a47d4a043b8dc5bf538d18b6` |
 | `snap_dbg.sbatch` | `5b6b3e85661520d9d9fc530fcf7397abf67f0bbf7c6a9273155c708209631afd` |

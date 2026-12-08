@@ -2,7 +2,7 @@
 #SBATCH --job-name=claude_ghh_proc
 #SBATCH --account=euhpc_e07_125
 #SBATCH --partition=boost_usr_prod
-#SBATCH --qos=qos_llm_prod
+#SBATCH --qos=normal  # 2026-12-04: qos_llm_prod no longer associated with hwang004 (Invalid qos specification)
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=1
 #SBATCH --gres=gpu:1

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""README.md / LICENSE.md for LANA-Code-2/github-git-raw-<band>-<h> (code-data session f92a5d38, 2026-12-06).
+"""README.md / LICENSE.md for <org>/github-git-raw-<band>-<h> (org: raw_orgs.tsv) (code-data session f92a5d38, 2026-12-06).
 usage: card_raw.py BAND H   (BAND s100 | s10 | s1; H = first hex digit of the repository key)"""
 import json, os, sys
 
@@ -7,9 +7,16 @@ SC = '/leonardo_scratch/large/userexternal/hwang004'
 W = SC + '/claude_hf_lanacode_20261206'
 BAND, H = sys.argv[1], sys.argv[2]
 NAME = f'github-git-raw-{BAND}-{H}'
-ORG = os.environ.get('ORG', 'LANA-Code-2')  # 2026-12-06: LANA-Code-2 full (~6.6 TB), later parts go to LANA-Code
+ORGS = dict(x.split()[:2] for x in open(W + '/code/raw_orgs.tsv') if x.strip() and x[0] != '#')
+ORG = ORGS[f'{BAND}-{H}']
 BTXT = dict(s100='at least 100 stars', s10='10 to 99 stars', s1='1 to 9 stars')[BAND]
-D = os.environ.get('DIR', f'{W}/stage2/LANA-Code-2__{NAME}')
+
+
+def part_dir(part):
+    return f"{W}/{'stage' if ORGS[part] == 'LANA-Code' else 'stage2'}/{ORGS[part]}__github-git-raw-{part}"
+
+
+D = part_dir(f'{BAND}-{H}')
 COLS = [
     ('repo', 'string', 'Repository `owner/name` as crawled.'),
     ('key', 'string', '16-hex repository key (hash of the lower-case name); the archive is `<key>.tar`.'),
@@ -45,10 +52,8 @@ def main():
     t0 = min(s['t_min'] for s in st if s['t_min']); t1 = max(s['t_max'] for s in st if s['t_max'])
     pub = {}  # published parts of this band and their org
     for x in '0123456789abcdef':
-        for o, base in (('LANA-Code-2', f'{W}/stage2/LANA-Code-2__github-git-raw-{BAND}-{x}'),
-                        ('LANA-Code', f'{W}/stage/LANA-Code__github-git-raw-{BAND}-{x}')):
-            if os.path.exists(base + '/PUBLISHED'):
-                pub[x] = o
+        if f'{BAND}-{x}' in ORGS and os.path.exists(part_dir(f'{BAND}-{x}') + '/PUBLISHED'):
+            pub[x] = ORGS[f'{BAND}-{x}']
     others = ', '.join(f'[{x}](https://huggingface.co/datasets/{o}/github-git-raw-{BAND}-{x})'
                        for x, o in sorted(pub.items()) if x != H) or 'not published yet'
     L = ['---', f'pretty_name: GitHub Git History, Raw Bare Repositories ({BAND}-{H})', 'license: other',
@@ -63,8 +68,8 @@ def main():
          f'**{fmt(n)} repositories**, {b / 1e12:.2f} TB, with the full history of the default branch and '
          f'{fmt(prs)} pull-request heads (`refs/pull/<n>/head`). This part holds the repositories with {BTXT} '
          f'whose key starts with `{H}`. Published parts of this band so far: {others}. HF free organisations hold about '
-         '7 TB each, so the remaining parts are not online yet.', '',
-         'The whole LANA crawl is about 1.2 PB (53 million repositories); it is published band by band, most-starred '
+         '7 TB each, so parts not listed here are not online yet.', '',
+         'The whole LANA crawl was 1.27 PB (59 million repositories) on 2026-12-06 and still growing; it is published band by band, most-starred '
          'first (`s100`: at least 100 stars, `s10`: 10 to 99, `s1`: 1 to 9; stars as recorded when the crawl list was '
          'built).', '',
          'This is the raw layer of the LANA code data: the commit and pull-request tables (LANA-Code/github-commits, '

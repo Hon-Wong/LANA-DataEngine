@@ -22,7 +22,11 @@ loops() { ps -u $USER -o args= | grep -E '^bash /.*/ghh_loop\.sh' | grep -vc 'ba
 Q=$H/full/queue_next_$(hostname -s).log
 qwants() {  # true while ghseqm on this node waits for FDONE to start a phase A list that is already built
   local l; l=$(grep 'ghseqm' $Q 2>/dev/null | tail -n 1)
-  case "$l" in *"ghseqm waits for FDONE, then "*) [ -f "${l##*then }" ] ;; *) return 1 ;; esac
+  case "$l" in
+    *"ghseqm waits for FDONE, then "*) [ -f "${l##*then }" ] ;;
+    *"ghseqm: waiting for "*" to be built") x=${l##*waiting for }; [ -f "${x% to be built}" ] ;;  # 2026-12-06: built while it sleeps
+    *) return 1 ;;
+  esac
 }
 log "start: next=$NEXT tag0=$TAG conc=$C lists=$*"
 for BL in "$@"; do

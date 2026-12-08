@@ -21,7 +21,8 @@ log "start on $(hostname -s)"
 fatal=0
 while [ $(date +%s) -lt $((end - 600)) ] && [ ! -e $W/RAW_STOP ]; do
   D=""
-  for d in $W/stage/LANA-Code__* $W/stage2/LANA-Code-2__github-git-raw-*; do
+  for d in $W/stage/LANA-Code__* $W/stage2/LANA-Code-*__github-git-raw-*; do
+    o=${d##*/}; [ -e $W/raw/ORG_FULL_${o%%__*} ] && continue
     [ -e $d/READY ] && [ ! -e $d/PUBLISHED ] || continue
     if mkdir $d/.uploading 2>/dev/null; then echo $SLURM_JOB_ID > $d/.uploading/job; D=$d; break; fi
     j=$(cat $d/.uploading/job 2>/dev/null)
@@ -33,22 +34,39 @@ while [ $(date +%s) -lt $((end - 600)) ] && [ ! -e $W/RAW_STOP ]; do
       fi
     fi
   done
-  if [ -z "$D" ]; then sleep 300; continue; fi
+  if [ -z "$D" ]; then
+    [ -z "$(find $W/raw -maxdepth 1 -name 'packing_*' -mmin -60)" ] && break  # no packer alive, nothing more will come
+    sleep 300; continue
+  fi
   b=${D##*/}; org=${b%%__*}; name=${b#*__}
   log "upload $org/$name"
   timeout $(( end - $(date +%s) )) bash $W/code/upload_driver.sh $org/$name $D; rc=$?
   log "driver $name rc=$rc"
-  if [ $rc -eq 0 ] && [ "$org" = LANA-Code-2 ]; then
+  if [ $rc -eq 0 ] && [ "${D%/*}" = $W/stage2 ] && [ -d "$D/raw" ]; then
     du -s --block-size=1G $D/raw >> $L 2>&1
     rm -rf -- "$D/raw" && touch $D/PUBLISHED && log "$name published; packed shard copies removed (originals kept)"
   elif [ $rc -eq 0 ]; then
     touch $D/PUBLISHED && log "$org/$name published"
   fi
   rm -rf -- "$D/.uploading"
-  [ $rc -eq 2 ] && { log "FATAL: stop"; fatal=1; break; }
+  if [ $rc -eq 2 ]; then
+    # storage refusal: only this organisation is full, go on with the others; anything else stops the chain
+    if grep -aqiE 'exceeded your (public )?storage|storage limit' "$(ls -t $W/logs/${org}_$name/r*.log | head -1)"; then
+      touch $W/raw/ORG_FULL_$org; log "$org is full (refused $name); skipping this organisation"
+    else log "FATAL: stop"; fatal=1; break; fi
+  fi
 done
 rm -rf -- "$TMPDIR"
-left=$(for d in $W/stage/LANA-Code__* $W/stage2/LANA-Code-2__github-git-raw-*; do [ -e $d/READY ] && [ ! -e $d/PUBLISHED ] && echo $d; done | wc -l)
-if [ $fatal = 0 ] && [ ! -e $W/RAW_STOP ] && { [ $left -gt 0 ] || [ -n "$(ls $W/raw/packing_* 2>/dev/null)" ]; }; then  # work left or a packer alive
-  sbatch $W/code/raw_uploader.sbatch > /dev/null && log "resubmitted (unpublished: $left)"
+left=$(for d in $W/stage/LANA-Code__* $W/stage2/LANA-Code-*__github-git-raw-*; do
+         o=${d##*/}; [ -e $W/raw/ORG_FULL_${o%%__*} ] && continue
+         [ -e $d/READY ] && [ ! -e $d/PUBLISHED ] && echo $d; done | wc -l)
+packers=$(find $W/raw -maxdepth 1 -name 'packing_*' -mmin -60 | wc -l)
+[ $fatal = 1 ] || [ -e $W/RAW_STOP ] && exit 0
+if [ $left -gt 0 ] || [ $packers -gt 0 ]; then  # work left or a packer alive
+  sbatch $W/code/raw_uploader.sbatch > /dev/null && log "resubmitted (unpublished: $left, packers: $packers)"
+elif mkdir $W/raw/.finished_20261208 2>/dev/null; then  # everything assigned is online: once
+  PY=/leonardo_work/EUHPC_E07_125/ElliotVL/envs/veomni/bin/python
+  $PY -I $W/code/refresh_raw_cards.py >> $L 2>&1; log "cards refreshed rc=$?"
+  G=/leonardo_scratch/large/userexternal/hwang004/claude_ghhist_20261115  # give the serial slot back to the crawl
+  rm -f $G/full/SERIAL_STOP_s1 && sbatch $G/code/ghh_serial.sbatch 1 > /dev/null && log "all done; ghhist serial slot 1 resubmitted"
 fi

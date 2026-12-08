@@ -1,0 +1,15 @@
+# raw git part -> HF organisation (about 6.6 TB, i.e. 4 s100 parts, fit in one free organisation). Read by pack_raw.py,
+# card_raw.py, run_raw.sh and raw_uploader.sbatch. Parts not listed here are not packed. Code-data session, 2026-12-08.
+s100-0	LANA-Code-2
+s100-1	LANA-Code-2
+s100-2	LANA-Code
+s100-3	LANA-Code-3
+s100-4	LANA-Code-3
+s100-5	LANA-Code-3
+s100-6	LANA-Code-3
+s100-7	LANA-Code-4
+s100-8	LANA-Code-2
+s100-9	LANA-Code-2
+s100-a	LANA-Code-4
+s100-b	LANA-Code-4
+s100-c	LANA-Code-4
