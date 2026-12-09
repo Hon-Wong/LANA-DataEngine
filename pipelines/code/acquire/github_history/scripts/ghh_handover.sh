@@ -28,3 +28,10 @@ until [ "$(loops)" = 0 ]; do sleep 30; done
 rm -f $R/STOP
 echo "$(date -u +%FT%TZ) handover from $cur" > $R/FDONE
 log "B loop ended, STOP removed, FDONE written; ghseqm starts $NEXT"
+# 2026-12-09: ghseqm sleeps up to 30 min between its checks for NEXT, and the node idled meanwhile (list_v5a_09: 20 min).
+# End that one sleep (child of this node's queue_next.sh ghseqm); it then sees NEXT and FDONE and starts at once.
+Q=$(pgrep -u $USER -f '^bash /[^ ]*/queue_next\.sh ghseqm ' | head -1)
+if [ -n "$Q" ]; then
+  S=$(pgrep -P "$Q" -x sleep | head -1)
+  [ -n "$S" ] && kill "$S" && log "woke ghseqm (pid $Q)"
+fi
