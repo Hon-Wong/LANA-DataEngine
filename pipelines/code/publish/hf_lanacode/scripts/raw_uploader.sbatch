@@ -64,7 +64,7 @@ packers=$(find $W/raw -maxdepth 1 -name 'packing_*' -mmin -60 | wc -l)
 [ $fatal = 1 ] || [ -e $W/RAW_STOP ] && exit 0
 if [ $left -gt 0 ] || [ $packers -gt 0 ]; then  # work left or a packer alive
   sbatch $W/code/raw_uploader.sbatch > /dev/null && log "resubmitted (unpublished: $left, packers: $packers)"
-elif mkdir $W/raw/.finished_20261208 2>/dev/null; then  # everything assigned is online: once
+elif mkdir $W/raw/.finished_$(md5sum < $W/code/raw_orgs.tsv | cut -c1-8) 2>/dev/null; then  # all assigned parts online: once per assignment
   PY=/leonardo_work/EUHPC_E07_125/ElliotVL/envs/veomni/bin/python
   $PY -I $W/code/refresh_raw_cards.py >> $L 2>&1; log "cards refreshed rc=$?"
   G=/leonardo_scratch/large/userexternal/hwang004/claude_ghhist_20261115  # give the serial slot back to the crawl

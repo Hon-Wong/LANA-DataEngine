@@ -1,10 +1,10 @@
 id: code.publish.hf_lanacode
-title: LANA-Code (1-4) Hugging Face publication
+title: LANA-Code (1-6) Hugging Face publication
 domain: code
 stage: publish
 owner: claude-f92a5d38
 status: active
-updated: 2026-12-08
+updated: 2026-12-09
 summary: Publish our own crawled code data as public, manually gated, viewer-previewable datasets with per-row provenance (source_ref, capture time, content pins),
   credential flags and E0c held-out flags; raw git archives by star band until the free-organisation storage cap.
 nodes:
@@ -89,6 +89,14 @@ nodes:
   kind: output
   label: 'LANA-Code-4: raw s100-7/a/b/c (>= 100 stars)'
   count: ~6.7 TB
+- id: lc5
+  kind: output
+  label: 'LANA-Code-5: raw s100-d/e/f + s10-00'
+  count: ~5.9 TB
+- id: lc6
+  kind: output
+  label: 'LANA-Code-6: raw s10-04..18 (10-99 stars)'
+  count: ~6.1 TB
 edges:
 - - reg
   - exp
@@ -118,3 +126,7 @@ edges:
   - lc3
 - - pub
   - lc4
+- - pub
+  - lc5
+- - pub
+  - lc6

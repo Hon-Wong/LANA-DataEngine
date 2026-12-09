@@ -1,5 +1,7 @@
 # raw git part -> HF organisation (about 6.6 TB, i.e. 4 s100 parts, fit in one free organisation). Read by pack_raw.py,
 # card_raw.py, run_raw.sh and raw_uploader.sbatch. Parts not listed here are not packed. Code-data session, 2026-12-08.
+# 2026-12-09: LANA-Code-5 and LANA-Code-6. s10 (10-99 stars, ~64 TB) is cut into 64 parts of ~1 TB: s10-XY holds the
+# keys starting with XY..XY+3 (XY a multiple of 4 in hex).
 s100-0	LANA-Code-2
 s100-1	LANA-Code-2
 s100-2	LANA-Code
@@ -13,3 +15,13 @@ s100-9	LANA-Code-2
 s100-a	LANA-Code-4
 s100-b	LANA-Code-4
 s100-c	LANA-Code-4
+s100-d	LANA-Code-5
+s100-e	LANA-Code-5
+s100-f	LANA-Code-5
+s10-00	LANA-Code-5
+s10-04	LANA-Code-6
+s10-08	LANA-Code-6
+s10-0c	LANA-Code-6
+s10-10	LANA-Code-6
+s10-14	LANA-Code-6
+s10-18	LANA-Code-6

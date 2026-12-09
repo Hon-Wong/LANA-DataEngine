@@ -40,3 +40,12 @@
   One serial uploader needs 60-95 min per 1.65 TB part including hashing.
 - Lesson: start detached jobs over ssh as a plain `setsid nohup cmd > /dev/null 2>&1 < /dev/null &` line; with `cd x && cmd &`
   a subshell keeps the ssh channel open and the next command never runs.
+
+## 2026-12-09 LANA-Code-5 and LANA-Code-6
+- Ten more raw parts from 06:42Z to 16:08Z: s100-d/e/f + s10-00 on LANA-Code-5, s10-04..18 on LANA-Code-6
+  (344,607 repositories, 11.96 TB). Online now: 23 parts, 733,142 repositories, 33.4 TB, all checked from the public side.
+- s10 parts use two hex digits (4 crawl-log prefixes each, ~1 TB); `pack_raw.py`, `card_raw.py` accept both forms. The
+  uploader's one-time finish step (card links, serial slot) is keyed by the checksum of `raw_orgs.tsv`.
+- Symptom: a login05 packer stopped at the index step with no traceback. Root cause: the login-node 600 CPU-second
+  limit; THP=always made the step spend 107 s in the kernel (2.3 s with PR_SET_THP_DISABLE). Fix: `pack_raw.py` disables
+  THP for itself. Lesson: any Python step on a login node that allocates more than a few hundred MB disables THP first.

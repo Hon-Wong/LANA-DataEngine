@@ -10,6 +10,8 @@ NAME = f'github-git-raw-{BAND}-{H}'
 ORGS = dict(x.split()[:2] for x in open(W + '/code/raw_orgs.tsv') if x.strip() and x[0] != '#')
 ORG = ORGS[f'{BAND}-{H}']
 BTXT = dict(s100='at least 100 stars', s10='10 to 99 stars', s1='1 to 9 stars')[BAND]
+NPARTS = 16 if len(H) == 1 else 64  # s100: one part per first hex digit; s10 and lower: 4 two-hex prefixes per part
+KEYS = f'`{H}`' if len(H) == 1 else f'`{H}` to `{int(H, 16) + 3:02x}`'
 
 
 def part_dir(part):
@@ -51,9 +53,10 @@ def main():
     prs = sum(s['pr_refs'] for s in st); e0c = sum(s['e0c'] for s in st)
     t0 = min(s['t_min'] for s in st if s['t_min']); t1 = max(s['t_max'] for s in st if s['t_max'])
     pub = {}  # published parts of this band and their org
-    for x in '0123456789abcdef':
-        if f'{BAND}-{x}' in ORGS and os.path.exists(part_dir(f'{BAND}-{x}') + '/PUBLISHED'):
-            pub[x] = ORGS[f'{BAND}-{x}']
+    for part in sorted(ORGS):
+        b_, x = part.split('-')
+        if b_ == BAND and os.path.exists(part_dir(part) + '/PUBLISHED'):
+            pub[x] = ORGS[part]
     others = ', '.join(f'[{x}](https://huggingface.co/datasets/{o}/github-git-raw-{BAND}-{x})'
                        for x, o in sorted(pub.items()) if x != H) or 'not published yet'
     L = ['---', f'pretty_name: GitHub Git History, Raw Bare Repositories ({BAND}-{H})', 'license: other',
@@ -63,11 +66,11 @@ def main():
          'extra_gated_prompt: "Access is reviewed manually. Please state your name, affiliation and intended use. '
          'These are unmodified copies of public repositories, credentials in their history included."',
          'extra_gated_fields:', '  Name: text', '  Affiliation: text', '  Intended use: text', '---', '',
-         f'# GitHub Git History: Raw Bare Repositories ({BTXT}, part {H} of 16)', '',
+         f'# GitHub Git History: Raw Bare Repositories ({BTXT}, part {H} of {NPARTS})', '',
          f'Unmodified bare git repositories cloned by LANA from public GitHub repositories, {t0[:10]} to {t1[:10]}: '
          f'**{fmt(n)} repositories**, {b / 1e12:.2f} TB, with the full history of the default branch and '
          f'{fmt(prs)} pull-request heads (`refs/pull/<n>/head`). This part holds the repositories with {BTXT} '
-         f'whose key starts with `{H}`. Published parts of this band so far: {others}. HF free organisations hold about '
+         f'whose key starts with {KEYS}. Published parts of this band so far: {others}. HF free organisations hold about '
          '7 TB each, so parts not listed here are not online yet.', '',
          'The whole LANA crawl was 1.27 PB (59 million repositories) on 2026-12-06 and still growing; it is published band by band, most-starred '
          'first (`s100`: at least 100 stars, `s10`: 10 to 99, `s1`: 1 to 9; stars as recorded when the crawl list was '

@@ -15,7 +15,12 @@ and first hex digit H of the key.
 Every member's sha256, the offset of its data inside the shard and its size are recorded, so one repository can be read
 with a single HTTP range request. Archives are not modified, scanned or filtered.
 """
-import hashlib, json, os, sys, tarfile, time
+import ctypes, hashlib, json, os, sys, tarfile, time
+
+try:  # 2026-12-09: THP=always on the login nodes made the index step spend >100 s in the kernel; one was killed at 600 CPU-s
+    ctypes.CDLL(None).prctl(41, 1, 0, 0, 0)  # PR_SET_THP_DISABLE for this process
+except Exception:
+    pass
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -41,11 +46,19 @@ def repo_dir(band, h):  # KeyError = part not assigned to an organisation yet
     return f"{W}/{'stage' if org == 'LANA-Code' else 'stage2'}/{org}__github-git-raw-{band}-{h}"
 
 
+def prefixes(h):
+    """Crawl-log files (2-hex key prefixes) of a part: one hex digit = 16 prefixes (s100); two hex digits XY = the 4
+    prefixes XY..XY+3 (s10 and lower bands, ~1 TB parts that fit the space left in an organisation; 2026-12-09)."""
+    if len(h) == 1:
+        return [f'{h}{i:x}' for i in range(16)]
+    return [f'{int(h, 16) + j:02x}' for j in range(4)]
+
+
 def crawl_rows(band, h):
     lo, hi = BANDS[band]
     ts = []
-    for i in range(16):
-        t = pq.read_table(f'{CRAWL}/prefix-{h}{i:x}.parquet', columns=CCOLS)
+    for pre in prefixes(h):
+        t = pq.read_table(f'{CRAWL}/prefix-{pre}.parquet', columns=CCOLS)
         s = pc.fill_null(t['stars'], -1)
         t = t.filter(pc.and_(t['latest_ok'], pc.and_(pc.greater_equal(s, lo), pc.less_equal(s, hi))))
         ts.append(t.drop(['latest_ok']))
@@ -149,7 +162,8 @@ def index(band, h):
 
 if __name__ == '__main__':
     cmd, band, h = sys.argv[1], sys.argv[2], sys.argv[3]
-    assert band in BANDS and len(h) == 1 and h in '0123456789abcdef', (band, h)
+    ok = (len(h) == 1 and h in '0123456789abcdef') or (len(h) == 2 and int(h, 16) % 4 == 0 and h == h.lower())
+    assert band in BANDS and ok, (band, h)
     if cmd == 'plan':
         plan(band, h)
     elif cmd == 'shard':

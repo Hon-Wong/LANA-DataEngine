@@ -31,7 +31,7 @@ flowchart LR
         n_code_pretrain_standardize_files["<b>Standardize code files to lana-doc</b><br/>⚪ planned"]
     end
     subgraph d2["code / publish"]
-        n_code_publish_hf_lanacode["<b>LANA-Code (1-4) Hugging Face publication</b><br/>🟢 active"]
+        n_code_publish_hf_lanacode["<b>LANA-Code (1-6) Hugging Face publication</b><br/>🟢 active"]
     end
     subgraph d3["code / synth"]
         n_code_synth_codesyn_exercises["<b>Teacher-synthesized verified exercises (S1/S2/S3)</b><br/>🔵 frozen"]
