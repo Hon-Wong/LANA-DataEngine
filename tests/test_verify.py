@@ -182,5 +182,17 @@ class TestFinalize(Base):
         self.assertEqual(admit(mixed[:3], True, "any"), (False, "negative_control_not_rejected"))
 
 
+class CleanupTest(Base):
+    def test_cleanup_does_not_follow_links(self):
+        keep = os.path.join(self.d, "keep")
+        os.makedirs(keep)
+        with open(os.path.join(keep, "data.txt"), "w") as f:
+            f.write("x")
+        r = self.run_py(f"import os\nos.symlink({keep!r}, 'link')\nos.makedirs('sub/deeper')\n")
+        self.assertEqual(r["verdict"], "pass")
+        self.assertTrue(os.path.exists(os.path.join(keep, "data.txt")))
+        self.assertEqual(os.listdir(self.work), [])
+
+
 if __name__ == "__main__":
     unittest.main()

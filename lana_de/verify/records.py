@@ -192,7 +192,7 @@ def run_program(*, row_id, dataset_id, pipeline, run_kind, run_index, program, t
 def _cleanup(run_dir):
     for name in os.listdir(run_dir):
         p = os.path.join(run_dir, name)
-        if os.path.isdir(p):
+        if os.path.isdir(p) and not os.path.islink(p):   # never follow a link a program has made
             _cleanup(p)
         else:
             os.remove(p)

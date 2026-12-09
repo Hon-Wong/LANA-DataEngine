@@ -26,7 +26,7 @@ execution-reasoning, code answers in chat/instruction data). Non-code data and r
 |---|---|
 | Code answers executed and checked by our pipelines | 16.0% |
 | Chat versions of the verified L3 exercises (`cc_l3_*`), not yet audited | 7.6% |
-| Code-answer groups from external SFT / synthetic sets, not yet audited | ~35% |
+| Code-answer groups from external SFT / synthetic sets, not yet audited | ~35% (2026-12-09: about 6 points of this are recovered repository code, see [correction](20261209_vote_waiver.md)) |
 | Failing groups (`code_notebook_ds`, `code_sft_codeio`) | 4.8% |
 | Raw organic code (n/a) | ~13% |
 | Non-code (n/a) | ~24% |

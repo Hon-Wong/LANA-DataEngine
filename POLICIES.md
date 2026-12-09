@@ -22,6 +22,10 @@ and exercise data, execution-reasoning documents, and code answers in instructio
   - The votes must be about exactly the answer that was executed. If the statement or the answer changes afterwards, the row is voted again.
   - Each vote is stored (prompt, full reply, reasoning, verdict, judge model, sampling) as lana-vote-v1, for every row that execution admits.
   - Data without a task statement (for example recorded execution traces) is marked `votes: "n/a: <reason>"`.
+  - **Waiver by measurement** (project lead, 2026-12-09): the votes can be waived for a data set whose defect rate is below 2 % in a blind
+    review of executed and admitted rows. Every defect counts, borderline ones too; at least 200 random rows, at most 3 defects. The
+    review, its sample and its result are stored, and the entry says `votes: "waived: <review>"`. First use: `code_sft_codeio`
+    ([decision](docs/decisions/20261209_vote_waiver.md)).
   - Reason: passing its own test does not make a row correct. In a blind review, 38 of 100 Python rows that passed their own tests were
     defective ([audit](docs/decisions/20261207_l3_quality_audit.md)).
   - The rule applies to everything made or admitted from 2026-12-07 on. Outputs already frozen before keep their status and show "none" under votes.
